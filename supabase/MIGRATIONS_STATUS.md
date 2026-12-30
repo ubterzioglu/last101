@@ -1,8 +1,8 @@
 # Supabase migration durumu
 
-Son kontrol: **2026-10-31** (canlı veritabanı: proje `ldptefnpiudquipdsezr`). Bu dosya, `supabase/migrations/` içindeki her dosyanın canlıya uygulanıp uygulanmadığını gösterir. **Bir migration'ı çalıştırmadan önce buraya bak.** Eski dosyaları yeniden çalıştırma; bazıları veriyi geri getirir veya bozar (örneğin `20260424110000_corner_multi_author.sql` `arkadasin-kosesi` yazarını yeniden oluşturur).
+Son kontrol: **2026-12-30** (canlı veritabanı: proje `ldptefnpiudquipdsezr`). Bu dosya, `supabase/migrations/` içindeki her dosyanın canlıya uygulanıp uygulanmadığını gösterir. **Bir migration'ı çalıştırmadan önce buraya bak.** Eski dosyaları yeniden çalıştırma; bazıları veriyi geri getirir veya bozar (örneğin `20260424110000_corner_multi_author.sql` `arkadasin-kosesi` yazarını yeniden oluşturur).
 
-**Özet:** 40 dosya; 33 tanesi canlıda uygulanmış, 7 tanesi bekliyor (2026-12-30, `integ/all` dalı; sıra ve yöntem: [devir notu](../docs/handovers/HANDOVER_2026-12-30.md)).
+**Özet:** 40 dosya; 39 tanesi canlıda uygulanmış. Bekleyen tek dosya `20261230113000_post_deploy_close_public_table_writes.sql`: yalnızca `integ/all` deploy edildikten sonra uygulanır ([devir notu](../docs/handovers/HANDOVER_2026-12-30.md)).
 
 ## Kayıt tablosu
 
@@ -45,12 +45,12 @@ Son kontrol: **2026-10-31** (canlı veritabanı: proje `ldptefnpiudquipdsezr`). 
 | `20261021202000_drop_legacy_event_tables.sql` | Uygulanmıştı; etkisi doğrulandı, kayıt 2026-10-31'de geriye dönük eklendi | Kullanıcı kararı (21 Ekim 2026): 20261021180000 ile kilitlenen eski etkinlik/vize tabloları silinir. |
 | `20261021203000_devuser_base_table_private.sql` | Uygulanmıştı; etkisi doğrulandı, kayıt 2026-10-31'de geriye dönük eklendi | Güvenlik batch S3, adım 2: devuser taban tablosu anon/authenticated'a tamamen kapanır. |
 | `20261031120000_seed_almanya101_author.sql` | Uygulandı 2026-10-31 (kayıt düşüldü) | Kurumsal yazar: "almanya101" (Organization). Rehber, haber ve yazarsız içerik bu kimliğe atfedilir. |
-| `20261230100000_admin_audit_log.sql` | **Bekliyor** (dry-run temiz, 2026-12-30) | Admin işlem kaydı tablosu; deploy öncesi güvenli. |
-| `20261230100100_admin_auth_attempts.sql` | **Bekliyor** (dry-run temiz) | Admin giriş denemesi sayaçları; deploy öncesi güvenli. |
-| `20261230100200_broken_link_reports_status.sql` | **Bekliyor** (dry-run temiz) | Kırık link durumları; anon yalnızca 3 sütuna insert. Deploy öncesi güvenli. |
-| `20261230110000_news_queue_focus.sql` | **Bekliyor** (dry-run temiz) | TRT Dünya pasif, 30 günden eski bekleyen haberler arşive, günlük cron. |
-| `20261230111000_public_rate_limit.sql` | **Bekliyor** (dry-run temiz) | `rate_limit_buckets` + `rate_limit_hit` RPC (yalnızca service_role). |
-| `20261230112000_devuser_visibility_and_legacy_pins.sql` | **Bekliyor** (dry-run temiz) | `devuser_public` izinlere uyar; boş PIN sütunları silinir. |
+| `20261230100000_admin_audit_log.sql` | Uygulandı 2026-12-30 (kayıt düşüldü) | Admin işlem kaydı tablosu; deploy öncesi güvenli. |
+| `20261230100100_admin_auth_attempts.sql` | Uygulandı 2026-12-30 (kayıt düşüldü) | Admin giriş denemesi sayaçları; deploy öncesi güvenli. |
+| `20261230100200_broken_link_reports_status.sql` | Uygulandı 2026-12-30 (kayıt düşüldü) | Kırık link durumları; anon yalnızca 3 sütuna insert. Deploy öncesi güvenli. |
+| `20261230110000_news_queue_focus.sql` | Uygulandı 2026-12-30 (kayıt düşüldü) | TRT Dünya pasif, 30 günden eski bekleyen haberler arşive, günlük cron. |
+| `20261230111000_public_rate_limit.sql` | Uygulandı 2026-12-30 (kayıt düşüldü) | `rate_limit_buckets` + `rate_limit_hit` RPC (yalnızca service_role). |
+| `20261230112000_devuser_visibility_and_legacy_pins.sql` | Uygulandı 2026-12-30 (kayıt düşüldü) | `devuser_public` izinlere uyar; boş PIN sütunları silinir. |
 | `20261230113000_post_deploy_close_public_table_writes.sql` | **Bekliyor: YALNIZCA DEPLOY SONRASI** | Anon yazma yetkileri kapanır; önce uygulanırsa eski kırık link formu bozulur. |
 
 ## Yeni migration nasıl uygulanır
