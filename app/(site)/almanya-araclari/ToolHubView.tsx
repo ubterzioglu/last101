@@ -93,7 +93,7 @@ function CategorySection({ group }: { group: ToolHubGroup }) {
   );
 }
 
-/** Shared body of /almanya-araclari and /yeniarachub: same tools, own head copy. */
+/** Body of /almanya-araclari (the duplicate /yeniarachub now 308s here). */
 export function ToolHubView({ eyebrow, title, accent, description }: ToolHubViewProps) {
   const groups = groupToolsByCategory(TOOL_CATALOG);
 
