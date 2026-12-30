@@ -18,7 +18,8 @@ test.describe('Vatandaşlık Testi', () => {
     await page.goto('/vatandaslik-testi');
     await expect(page).not.toHaveURL(/\/giris/);
 
-    await expect(page.getByRole('heading', { name: /Vatandaşlık Testi/i })).toBeVisible();
+    // level 1: the FAQ below also has headings that mention the test.
+    await expect(page.getByRole('heading', { level: 1, name: /Vatandaşlık Testi/i })).toBeVisible();
     await expect(page.getByRole('heading', { name: /Tüm Sorular/ })).toBeVisible();
     await expect(page.getByRole('heading', { name: /Eyalet Soruları/ })).toBeVisible();
 
