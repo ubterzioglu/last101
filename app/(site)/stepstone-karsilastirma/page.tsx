@@ -19,12 +19,15 @@ const WHY_TEXT =
 const HERO_STATS = [
   { value: String(getSortedJobGroups().length), label: 'meslek grubu' },
   { value: String(getSortedCities().length), label: 'şehir' },
-  { value: 'Ücretsiz', label: 'üyelere açık' },
+  { value: 'Ücretsiz', label: 'üyelikle kullanılır' },
 ];
+
+const DESCRIPTION =
+  "StepStone maaş verilerine göre maaşını Almanya geneliyle karşılaştır: meslek grubu, şehir, deneyim ve şirket büyüklüğüne göre nerede durduğunu gör.";
 
 export const metadata = createMetadata({
   title: 'StepStone 2026 Maaş Karşılaştırma',
-  description: 'StepStone 2026 maaş verilerine göre maaşlarınızı karşılaştırın ve analiz edin.',
+  description: DESCRIPTION,
   path: '/stepstone-karsilastirma',
 });
 
@@ -33,11 +36,7 @@ export default function StepstoneKarsilastirmaPage() {
 
   return (
     <>
-      <WebPageJsonLd
-        title="StepStone 2026 Maaş Karşılaştırma"
-        description="StepStone 2026 maaş verilerine göre maaşlarınızı karşılaştırın ve analiz edin."
-        url={pageUrl}
-      />
+      <WebPageJsonLd title="StepStone 2026 Maaş Karşılaştırma" description={DESCRIPTION} url={pageUrl} />
       <BreadcrumbJsonLd
         items={[
           { name: 'Ana Sayfa', url: new URL('/', SITE_URL).toString() },
@@ -47,9 +46,8 @@ export default function StepstoneKarsilastirmaPage() {
       <ToolHero
         eyebrow="Kariyer ve Gelir"
         title="Stepstone 2026 Karşılaştırma"
-        intro="StepStone 2026 maaş verilerine göre maaşlarınızı karşılaştırın ve analiz edin."
+        intro={DESCRIPTION}
         stats={HERO_STATS}
-        howItWorksTitle="Nasıl Çalışır?"
         howItWorks={HOW_IT_WORKS}
       />
       <ToolAccessGate

@@ -9,9 +9,12 @@ import { QUESTIONS } from '@/constants/para-transferi/questions';
 import { TRANSFER_SYSTEMS } from '@/constants/para-transferi/systems';
 import { SITE_URL } from '@/lib/utils/constants';
 
+const DESCRIPTION =
+  "Almanya'dan Türkiye'ye para göndermek için sana en uygun yöntemi bul: komisyon, kur farkı, hız ve güvenilirliğe göre karşılaştır.";
+
 export const metadata = createMetadata({
-  title: 'Para Transferi Seçim Aracı',
-  description: 'Almanya\'dan Türkiye\'ye para transferi için en uygun aracı bulun. Düşük komisyon, hızlı transfer ve güvenilir seçenekler.',
+  title: 'Para Transferi Seçim Aracı: Almanya\'dan Türkiye\'ye',
+  description: DESCRIPTION,
   path: '/para-transferi',
 });
 
@@ -38,8 +41,7 @@ const FAQ_ITEMS = [
   },
 ];
 
-const INTRO =
-  "Almanya'dan Türkiye'ye para transferi için en uygun aracı bulun. Düşük komisyon, hızlı transfer ve güvenilir seçenekler.";
+const INTRO = DESCRIPTION;
 
 const STATS = [
   { value: String(QUESTIONS.length), label: 'soru' },
@@ -48,9 +50,10 @@ const STATS = [
 ];
 
 const HOW_IT_WORKS = [
-  'Bu araç 20 soruyla size en uygun para transferi yöntemini önerir.',
-  'Sonuçlar yönlendirme amaçlıdır; son kararınızı vermeden önce sağlayıcının güncel şartlarını kontrol edin.',
-  'Ücretler (kur farkı + sabit ücret), teslim süresi, kimlik doğrulama ve limitler sağlayıcıya göre değişir.',
+  'Gönderim yönünü, tutarı ve önceliklerini 20 kısa soruda seç.',
+  'Araç sistemleri komisyon, kur farkı, hız ve güvenilirliğe göre puanlar.',
+  'Sana en uygun üç yöntemi gerekçeleriyle gör. Girdiğin bilgiler saklanmaz.',
+  'Göndermeden önce ücreti, teslim süresini ve limitleri sağlayıcının güncel şartlarından kontrol et.',
 ];
 
 const WHY =
@@ -61,11 +64,7 @@ export default function ParaTransferiPage() {
 
   return (
     <>
-      <WebPageJsonLd
-        title="Para Transferi Seçim Aracı"
-        description="Almanya'dan Türkiye'ye para transferi için en uygun aracı bulun. Düşük komisyon, hızlı transfer ve güvenilir seçenekler."
-        url={pageUrl}
-      />
+      <WebPageJsonLd title="Para Transferi Seçim Aracı" description={DESCRIPTION} url={pageUrl} />
       <BreadcrumbJsonLd
         items={[
           { name: 'Ana Sayfa', url: new URL('/', SITE_URL).toString() },
@@ -77,7 +76,6 @@ export default function ParaTransferiPage() {
         title="Para Transferi Seçim Aracı"
         intro={INTRO}
         stats={STATS}
-        howItWorksTitle="Nasıl Çalışır?"
         howItWorks={HOW_IT_WORKS}
       />
       <ToolAccessGate
