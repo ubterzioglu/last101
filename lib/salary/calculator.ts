@@ -1,8 +1,9 @@
 // Ana Maaş Hesaplama Fonksiyonları
 
 import { calcTax, calcChurchTax, type TaxParams } from './tax-calculator';
-import { calcSocialInsurance, type SocialInsuranceParams } from './social-insurance';
-import { calcCompanyCarBenefit, type CompanyCarConfig } from './company-car';
+import { calcPrivateInsuranceSubsidy, calcSocialInsurance, type SocialInsuranceParams } from './social-insurance';
+import { calcCompanyCarBenefit } from './company-car';
+import { getSalaryParams } from './parameters';
 import type { SalaryInput, SalaryResult } from './types';
 
 function roundCent(v: number): number {
@@ -28,6 +29,7 @@ function netFromGross(
   grossMonthly: number,
   input: SalaryInput
 ): Omit<SalaryResult, 'grossMonthly' | 'grossYearly'> {
+  const year = getSalaryParams(input.year).year;
   const companyCarBenefit = calcCompanyCarBenefit(input.companyCar || {
     enabled: false,
     listPrice: 0,
@@ -48,18 +50,24 @@ function netFromGross(
     hasChildren: input.hasChildren,
     state: input.state,
     age23Plus: input.age23Plus,
-    childrenUnder25Count: input.childrenUnder25Count
+    childrenUnder25Count: input.childrenUnder25Count,
+    year
   };
 
   const social = calcSocialInsurance(socialParams);
 
-  // PKV overrides
+  // PKV: the employee pays the premium minus the employer subsidy (§ 257 SGB V, § 61 SGB XI).
   let kv = social.kv;
   let pv = social.pv;
+  let pkvEmployerSubsidy = 0;
 
   if (input.insuranceType === 'pkv') {
-    kv = clampNonNegative(input.pkvPremium);
-    pv = clampNonNegative(input.ppvPremium);
+    const pkvPremium = clampNonNegative(input.pkvPremium);
+    const ppvPremium = clampNonNegative(input.ppvPremium);
+    const subsidy = calcPrivateInsuranceSubsidy({ pkvPremium, ppvPremium, state: input.state, year });
+    kv = roundCent(pkvPremium - subsidy.kv);
+    pv = roundCent(ppvPremium - subsidy.pv);
+    pkvEmployerSubsidy = subsidy.total;
   }
 
   // Tax
@@ -75,7 +83,9 @@ function netFromGross(
     childrenUnder25Count: input.childrenUnder25Count,
     insuranceType: input.insuranceType,
     pkvEmployeePremiumMonthly: input.pkvPremium,
-    ppvEmployeePremiumMonthly: input.ppvPremium
+    ppvEmployeePremiumMonthly: input.ppvPremium,
+    pkvEmployerSubsidyMonthly: pkvEmployerSubsidy,
+    year
   };
 
   const tax = calcTax(taxParams);
@@ -105,7 +115,9 @@ function netFromGross(
     },
     kirchensteuer,
     companyCarBenefit,
-    taxableGross
+    taxableGross,
+    year,
+    pkvEmployerSubsidy
   };
 }
 
@@ -178,7 +190,9 @@ export function calculateSalary(input: SalaryInput): SalaryResult {
       social: result.social,
       kirchensteuer: result.kirchensteuer,
       companyCarBenefit: result.companyCarBenefit,
-      taxableGross: result.taxableGross
+      taxableGross: result.taxableGross,
+      year: result.year,
+      pkvEmployerSubsidy: result.pkvEmployerSubsidy
     };
   }
 }

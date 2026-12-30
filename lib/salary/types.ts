@@ -1,5 +1,7 @@
 // Maaş hesaplama tipleri
 
+import type { SalaryYear } from './parameters';
+
 export interface SalaryInput {
   amount: number;
   period: 'monthly' | 'yearly';
@@ -15,9 +17,13 @@ export interface SalaryInput {
   insuranceType: 'gkv' | 'pkv';
   kvBase: number;
   kvZusatz: number;
+  /** Monthly PKV premium (total, before the employer subsidy). */
   pkvPremium: number;
+  /** Monthly PPV premium (total, before the employer subsidy). */
   ppvPremium: number;
   companyCar?: CompanyCarConfig;
+  /** Calculation year; defaults to the current Berlin calendar year (clamped to available data). */
+  year?: SalaryYear;
 }
 
 export interface CompanyCarConfig {
@@ -42,6 +48,10 @@ export interface SalaryResult {
   kirchensteuer: number;
   companyCarBenefit: number;
   taxableGross: number;
+  /** Year whose parameters were used. */
+  year: SalaryYear;
+  /** Monthly employer subsidy to PKV/PPV (0 for GKV); already netted out of social.kv/pv. */
+  pkvEmployerSubsidy: number;
 }
 
 export interface TaxBreakdown {

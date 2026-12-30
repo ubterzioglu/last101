@@ -1,4 +1,10 @@
 // Vize seçim aracı: karar ağacı soruları ve vize sonuçları.
+//
+// Yıla bağlı eşikler aşağıda tek yerde tutulur; her değerin kaynağı ve kontrol tarihi yanında.
+// Bir 2027 değeri resmî olarak yayımlanmadıysa tahmin edilmez: sorular 2026 değerleriyle
+// sorulur ve metinde görünür bir not bulunur.
+
+import type { DataReview } from '@/lib/data-review';
 
 export interface Option { key: string; label: string; next: string; }
 export interface Question { id: string; text: string; hint?: string; options: Option[]; }
@@ -8,19 +14,81 @@ export interface VisaResult {
   requirements: string[]; steps: string[]; note?: string;
 }
 
+// ── Yıllık eşikler ──────────────────────────────────────────────────────────
+
+// EU Mavi Kart (§18g AufenthG): genel eşik emeklilik sigortası tavanının (BBG RV) %50'si; kıtlık
+// meslekleri, son 3 yılda mezun olanlar ve diplomasız BT uzmanları (§18g Abs. 2) için %45,3'ü.
+// 2026: BMI Bekanntmachung vom 2.12.2025, BAnz AT 18.12.2025 B3 (kontrol: 2026-12-30)
+//   https://www.bundesanzeiger.de/pub/publication/REViP4bN6jVdpGxPaiQ/content/REViP4bN6jVdpGxPaiQ/BAnz%20AT%2018.12.2025%20B3.pdf
+// 2027: BBG RV 2027 = 106.200 € (SV-Rechengrößenverordnung 2027) -> formüle göre 53.100 € / 48.108,60 €.
+//   BMI'nin 2027 duyurusu (§18g Abs. 7) 2026-12-30 itibarıyla Bundesanzeiger'de bulunamadı -> provisional.
+//   https://www.gesetze-im-internet.de/aufenthg_2004/__18g.html
+const BLUE_CARD_2026 = '50.700 €';
+const BLUE_CARD_REDUCED_2026 = '45.934,20 €';
+const BLUE_CARD_2027_EXPECTED = '53.100 €';
+const BLUE_CARD_REDUCED_2027_EXPECTED = '48.108,60 €';
+
+// Diplomasız BT uzmanı (§19c Abs. 2 AufenthG + §6 BeschV): son 5 yılda en az 2 yıl deneyim,
+// maaş BBG RV'nin en az %45'i (toplu sözleşmeye bağlı işverende eşik aranmaz), BT'de
+// yeterlilik belgesi şartı yok. 2026: 45 % x 101.400 € = 45.630 € (make-it-in-germany.com
+// "Lebensunterhaltssicherung" tablosu ile aynı; kontrol: 2026-12-30).
+//   https://www.gesetze-im-internet.de/beschv_2013/__6.html
+const IT_SALARY_2026 = '45.630 €';
+
+// 45 yaş ve üzeri ilk §18a/§18b izni: maaş BBG RV'nin en az %55'i veya yeterli emeklilik güvencesi
+// (§18 Abs. 2 Nr. 5 AufenthG). 2026: 55 % x 101.400 € = 55.770 €. Kontrol: 2026-12-30.
+//   https://www.gesetze-im-internet.de/aufenthg_2004/__18.html
+const AGE45_SALARY_2026 = '55.770 €';
+
+// Chancenkarte (§20a AufenthG) geçim güvencesi 2026: aylık 1.091 € (Handbook Germany,
+// make-it-in-germany.com; 2027 tutarı henüz yayımlanmadı). Kontrol: 2026-12-30.
+//   https://handbookgermany.de/de/opportunity-card
+//   https://www.gesetze-im-internet.de/aufenthg_2004/__20a.html
+const CHANCENKARTE_FUNDS_2026 = '1.091 €';
+
+// Öğrenci bloke hesabı (§16b): 2026 aylık 992 €, yıllık 11.904 € (make-it-in-germany.com). Kontrol: 2026-12-30.
+const BLOCKED_ACCOUNT_2026 = 'aylık 992 € (yıllık 11.904 €)';
+
+// Vize ücretleri: Schengen (C) 90 € (11.06.2024'ten beri), ulusal vize (D) 75 €.
+//   https://www.auswaertiges-amt.de/en/-/2658682 (kontrol: 2026-12-30)
+const SCHENGEN_FEE = '90 €';
+const NATIONAL_VISA_FEE = '75 €';
+
+// Asgari Ausbildung ücreti (§17 BBiG), 2027'de başlayan eğitimler: 1. yıl 764 €, 2. yıl 902 €,
+// 3. yıl 1.031 €, 4. yıl 1.070 € (BIBB, 07.10.2026). Kontrol: 2026-12-30.
+//   https://www.bibb.de/de/pressemitteilung_229684.php
+const AUSBILDUNG_MIN_PAY_2027 = '1. yıl 764 €, 2. yıl 902 €, 3. yıl 1.031 €, 4. yıl 1.070 €';
+
+const PROVISIONAL_2027 = '2027 değerleri resmî olarak yayımlandığında güncellenecek; sorular 2026 değerleriyle soruluyor.';
+
+/** Last check, sources and the visible provisional note for the wizard's yearly figures. */
+export const VISA_DATA_REVIEW: DataReview = {
+  reviewedAt: '2026-12-30',
+  provisional: true,
+  provisionalNote: `${PROVISIONAL_2027} 2027 Mavi Kart eşiklerinin yasal formüle göre ${BLUE_CARD_2027_EXPECTED} / ${BLUE_CARD_REDUCED_2027_EXPECTED} olması bekleniyor.`,
+  sources: [
+    { label: 'BAnz AT 18.12.2025 B3 (Mavi Kart 2026)', url: 'https://www.bundesanzeiger.de/pub/publication/REViP4bN6jVdpGxPaiQ/content/REViP4bN6jVdpGxPaiQ/BAnz%20AT%2018.12.2025%20B3.pdf' },
+    { label: '§18g AufenthG', url: 'https://www.gesetze-im-internet.de/aufenthg_2004/__18g.html' },
+    { label: '§20a AufenthG (Chancenkarte)', url: 'https://www.gesetze-im-internet.de/aufenthg_2004/__20a.html' },
+    { label: '§6 BeschV', url: 'https://www.gesetze-im-internet.de/beschv_2013/__6.html' },
+    { label: 'Auswärtiges Amt: Schengen vize ücreti', url: 'https://www.auswaertiges-amt.de/en/-/2658682' },
+    { label: 'BIBB: asgari Ausbildung ücreti 2027', url: 'https://www.bibb.de/de/pressemitteilung_229684.php' },
+  ],
+};
+
 export const QUESTIONS: Question[] = [
   {
     id: 'Q02',
     text: "Almanya'ya gidişinizin temel amacı nedir?",
     options: [
-      { key: 'work',      label: '💼  Çalışmak / Kariyer yapmak',                        next: 'Q03' },
-      { key: 'study',     label: '🎓  Üniversite / Yüksek lisans okumak',                 next: 'Q_STUDY' },
-      { key: 'ausbildung',label: '🔧  Meslek eğitimi (Ausbildung)',                        next: 'Q_AUSB' },
-      { key: 'family',    label: "👨‍👩‍👧  Almanya'daki aile bireylerime katılmak",          next: 'Q_FAM' },
-      { key: 'research',  label: '🔬  Araştırma / Doktora programı',                       next: 'RESULT:RESEARCH' },
-      { key: 'selfemploy',label: '🚀  Serbest meslek / Girişimcilik',                      next: 'Q_SELF' },
-      { key: 'language',  label: '🌍  Almanca dil kursu almak',                            next: 'RESULT:LANGUAGE_VISA' },
-      { key: 'shortstay', label: '✈️  Kısa ziyaret / Turizm / İş görüşmesi (≤90 gün)',    next: 'RESULT:SCHENGEN' },
+      { key: 'work',       label: 'Çalışmak / Kariyer yapmak',                          next: 'Q03' },
+      { key: 'study',      label: 'Üniversite / Yüksek lisans okumak',                  next: 'Q_STUDY' },
+      { key: 'ausbildung', label: 'Meslek eğitimi (Ausbildung)',                        next: 'Q_AUSB' },
+      { key: 'family',     label: "Almanya'daki aile bireylerime katılmak",             next: 'Q_FAM' },
+      { key: 'research',   label: 'Araştırma / Doktora programı',                       next: 'RESULT:RESEARCH' },
+      { key: 'selfemploy', label: 'Serbest meslek / Girişimcilik',                      next: 'Q_SELF' },
+      { key: 'language',   label: 'Almanca dil kursu almak',                            next: 'RESULT:LANGUAGE_VISA' },
+      { key: 'shortstay',  label: 'Kısa ziyaret / Turizm / İş görüşmesi (≤90 gün)',     next: 'RESULT:SCHENGEN' },
     ],
   },
 
@@ -29,126 +97,127 @@ export const QUESTIONS: Question[] = [
     id: 'Q03',
     text: "Almanya'dan yazılı iş teklifiniz (sözleşmeniz) var mı?",
     options: [
-      { key: 'yes', label: '✓  Evet, imzalı iş sözleşmem var',   next: 'Q04' },
-      { key: 'no',  label: '✗  Hayır, henüz iş arıyorum',         next: 'Q09' },
+      { key: 'yes', label: 'Evet, imzalı iş sözleşmem var', next: 'Q04' },
+      { key: 'no',  label: 'Hayır, henüz iş arıyorum',      next: 'Q09' },
     ],
   },
   {
     id: 'Q04',
     text: 'Üniversite diplomanız var mı ve Almanya tarafından tanınıyor mu?',
-    hint: 'Lisans veya üzeri. Tanınırlık için anabin.de kontrol edilebilir.',
+    hint: 'Lisans veya üzeri. Tanınırlık için anabin.kmk.org kontrol edilebilir.',
     options: [
-      { key: 'yes',     label: '✓  Evet, tanınmış / tanınabilir diplomam var',         next: 'Q05' },
-      { key: 'process', label: '🔄  Diplomain var ama tanınma süreci devam ediyor',      next: 'RESULT:RECOGNITION_VISA' },
-      { key: 'no',      label: '✗  Hayır, üniversite diplomam yok',                     next: 'Q07' },
+      { key: 'yes',     label: 'Evet, tanınmış / tanınabilir diplomam var',          next: 'Q05' },
+      { key: 'process', label: 'Diplomam var ama tanınma süreci devam ediyor',       next: 'RESULT:RECOGNITION_VISA' },
+      { key: 'no',      label: 'Hayır, üniversite diplomam yok',                     next: 'Q07' },
     ],
   },
   {
     id: 'Q05',
     text: 'İş teklifindeki yıllık brüt maaş ne kadar?',
-    hint: "EU Mavi Kart eşiği 2025'te ≥ 45.300 € (STEM/tıp gibi kıtlık mesleklerinde ≥ 41.042 €)",
+    hint: `EU Mavi Kart eşiği 2026'da ${BLUE_CARD_2026}; kıtlık meslekleri ve son 3 yılda mezun olanlar için ${BLUE_CARD_REDUCED_2026}. ${PROVISIONAL_2027} Yasal formüle göre 2027 eşikleri ${BLUE_CARD_2027_EXPECTED} / ${BLUE_CARD_REDUCED_2027_EXPECTED} olacak.`,
     options: [
-      { key: 'high', label: '💰  45.300 € ve üzeri',        next: 'RESULT:BLUE_CARD' },
-      { key: 'mid',  label: '📊  41.000 – 45.300 € arası',  next: 'Q06' },
-      { key: 'low',  label: '📉  41.000 € altında',          next: 'Q05B' },
+      { key: 'high', label: `${BLUE_CARD_2026} ve üzeri`,                               next: 'RESULT:BLUE_CARD' },
+      { key: 'mid',  label: `${BLUE_CARD_REDUCED_2026} – ${BLUE_CARD_2026} arası`,      next: 'Q06' },
+      { key: 'low',  label: `${BLUE_CARD_REDUCED_2026} altında`,                        next: 'Q05B' },
     ],
   },
   {
     id: 'Q05B',
     text: 'Diplomanızın resmi Alman tanınma belgesi (KMK / ZAB) var mı?',
-    hint: 'Fachkräftevisa başvurusunda diplomanın tanınmış olması şarttır.',
+    hint: 'Fachkräftevisa başvurusunda diplomanın tanınmış olması şarttır (anabin H+ ve eşdeğer bölüm ya da ZAB belgesi).',
     options: [
-      { key: 'yes',     label: '✓  Evet, resmi tanınma belgem var',           next: 'RESULT:FACHKRAFT_UNI' },
-      { key: 'process', label: '🔄  Başvurdum, süreç devam ediyor',            next: 'RESULT:RECOGNITION_VISA' },
-      { key: 'no',      label: '✗  Hayır / Henüz başvurmadım',                next: 'Q07' },
+      { key: 'yes',     label: 'Evet, resmi tanınma belgem var',  next: 'RESULT:FACHKRAFT_UNI' },
+      { key: 'process', label: 'Başvurdum, süreç devam ediyor',   next: 'RESULT:RECOGNITION_VISA' },
+      { key: 'no',      label: 'Hayır / Henüz başvurmadım',       next: 'Q07' },
     ],
   },
   {
     id: 'Q06',
-    text: 'Çalışacağınız alan hangisi? (41.000 – 45.300 € maaş aralığı için)',
-    hint: 'STEM ve tıp gibi kıtlık mesleklerinde daha düşük eşikle EU Mavi Kart alınabilir.',
+    text: `Aşağıdakilerden biri sizin için geçerli mi? (${BLUE_CARD_REDUCED_2026} – ${BLUE_CARD_2026} maaş aralığı için)`,
+    hint: 'Kıtlık meslekleri ve yeni mezunlar EU Mavi Kart\'ı daha düşük maaş eşiğiyle alabilir (§18g Abs. 1 AufenthG).',
     options: [
-      { key: 'stem',   label: '💻  STEM (Mühendislik, BT, Matematik, Doğa Bilimleri)',  next: 'RESULT:BLUE_CARD' },
-      { key: 'health', label: '⚕️  Tıp / Sağlık / Eczacılık',                           next: 'RESULT:BLUE_CARD' },
-      { key: 'other',  label: '🗂️  Diğer bir alan',                                      next: 'RESULT:FACHKRAFT_UNI' },
+      { key: 'stem',     label: 'Mühendislik, BT, matematik veya doğa bilimleri',                        next: 'RESULT:BLUE_CARD' },
+      { key: 'health',   label: 'Hekimlik, diş hekimliği, eczacılık, veterinerlik, akademik hemşirelik veya öğretmenlik', next: 'RESULT:BLUE_CARD' },
+      { key: 'graduate', label: 'Diplomamı son 3 yıl içinde aldım',                                     next: 'RESULT:BLUE_CARD' },
+      { key: 'other',    label: 'Hiçbiri / diğer bir alan',                                              next: 'RESULT:FACHKRAFT_UNI' },
     ],
   },
   {
     id: 'Q07',
     text: 'BT / Yazılım alanında mı çalışacaksınız?',
-    hint: '3+ yıl BT deneyimiyle diploma şartı aranmaksızın çalışmak mümkündür (§19c AufenthG).',
+    hint: `Diploma olmadan BT uzmanı olarak çalışmak mümkündür: son 5 yılda en az 2 yıl deneyim ve 2026'da en az ${IT_SALARY_2026} yıllık brüt maaş (§19c AufenthG, §6 BeschV).`,
     options: [
-      { key: 'yes', label: '💻  Evet, 3+ yıl aktif BT / yazılım deneyimim var',   next: 'RESULT:IT_SPECIALIST' },
-      { key: 'no',  label: '✗  Hayır / 3 yıldan az deneyimim var',                 next: 'Q08' },
+      { key: 'yes', label: 'Evet, son 5 yılda en az 2 yıl BT / yazılım deneyimim var',  next: 'RESULT:IT_SPECIALIST' },
+      { key: 'no',  label: 'Hayır / daha az deneyimim var',                             next: 'Q08' },
     ],
   },
   {
     id: 'Q08',
     text: "Almanya'da tanınan mesleki eğitim sertifikanız var mı? (IHK, HWK vb.)",
     options: [
-      { key: 'yes',     label: '✓  Evet, tanınmış mesleki sertifikam var',            next: 'RESULT:FACHKRAFT_VOC' },
-      { key: 'process', label: '🔄  Tanınma başvurusu yaptım, süreci bekliyorum',     next: 'RESULT:RECOGNITION_VISA' },
-      { key: 'no',      label: '✗  Hayır',                                             next: 'RESULT:LIMITED' },
+      { key: 'yes',     label: 'Evet, tanınmış mesleki sertifikam var',           next: 'RESULT:FACHKRAFT_VOC' },
+      { key: 'process', label: 'Tanınma başvurusu yaptım, süreci bekliyorum',     next: 'RESULT:RECOGNITION_VISA' },
+      { key: 'no',      label: 'Hayır',                                            next: 'RESULT:LIMITED' },
     ],
   },
 
   // ── İŞ ARAMA KOLU ─────────────────────────────────────────────────────────
   {
     id: 'Q09',
-    text: 'Üniversite diplomanız var mı ve Almanya tarafından tanınıyor mu?',
-    hint: 'Chancenkarte ve iş arama vizesinde diplomanın tanınırlığı belirleyicidir.',
+    text: 'Üniversite diplomanız var mı ve Almanya\'da tanındı mı?',
+    hint: 'Almanya\'da tam tanınan diplomayla Chancenkarte puansız alınır; tanınma yoksa puan sistemi uygulanır.',
     options: [
-      { key: 'yes',     label: '✓  Evet, tanınmış / tanınabilir diplomam var',       next: 'Q10' },
-      { key: 'process', label: '🔄  Diplomain var ama tanınma süreci devam ediyor',   next: 'RESULT:RECOGNITION_VISA' },
-      { key: 'no',      label: '✗  Hayır, üniversite diplomam yok',                   next: 'Q12' },
-    ],
-  },
-  {
-    id: 'Q10',
-    text: 'Diplomanızla ilgili alanda mesleki çalışma deneyiminiz kaç yıl?',
-    hint: 'Son 5 yıl içindeki deneyim esas alınır. Chancenkarte için en az 2 yıl gereklidir.',
-    options: [
-      { key: 'twoplus', label: '📅  2 yıl ve üzeri (son 5 yılda)',  next: 'Q11' },
-      { key: 'less',    label: '📅  2 yıldan az',                    next: 'RESULT:JOB_SEEKER' },
+      { key: 'yes',     label: 'Evet, diplomam Almanya\'da tam tanınıyor (anabin H+ / ZAB)',   next: 'RESULT:JOB_SEEKER' },
+      { key: 'notyet',  label: 'Diplomam var ama Almanya\'da tanınma yaptırmadım',             next: 'Q11' },
+      { key: 'process', label: 'Diplomam var, tanınma süreci devam ediyor',                   next: 'RESULT:RECOGNITION_VISA' },
+      { key: 'no',      label: 'Hayır, üniversite diplomam yok',                              next: 'Q12' },
     ],
   },
   {
     id: 'Q11',
     text: 'Almanca dil seviyeniz nedir?',
-    hint: 'Chancenkarte puan sisteminde dil seviyesi en kritik kriterdir. A1 bile 1 puan kazandırır.',
+    hint: 'Chancenkarte puan yolunda asgari şart Almanca A1 veya İngilizce B2\'dir. Almanca A2 1, B1 2, B2 ve üzeri 3 puan getirir.',
     options: [
-      { key: 'b2plus', label: '🇩🇪  B2 veya üzeri (ileri düzey)',       next: 'RESULT:CHANCENKARTE' },
-      { key: 'a1b1',   label: '🇩🇪  A1 – B1 arası (temel / orta)',       next: 'RESULT:CHANCENKARTE' },
-      { key: 'none',   label: '❌  Almancam yok',                        next: 'Q11B' },
+      { key: 'b2plus', label: 'B2 veya üzeri (ileri düzey)',   next: 'Q11B' },
+      { key: 'a1b1',   label: 'A1 – B1 arası (temel / orta)',   next: 'Q11B' },
+      { key: 'none',   label: 'Almancam yok',                   next: 'Q11C' },
+    ],
+  },
+  {
+    id: 'Q11C',
+    text: 'İngilizceniz en az B2 seviyesinde mi?',
+    hint: 'Almanca bilmiyorsanız Chancenkarte için en az B2 İngilizce gerekir.',
+    options: [
+      { key: 'yes', label: 'Evet, İngilizcem B2 veya üzeri',  next: 'Q11B' },
+      { key: 'no',  label: 'Hayır',                            next: 'RESULT:LANGUAGE_VISA' },
     ],
   },
   {
     id: 'Q11B',
-    text: 'Aşağıdakilerden en az biri sizin için geçerli mi?',
-    hint: 'Chancenkarte minimum 6 puan gerektirir. Almanca dışındaki kriterler de puan kazandırır.',
+    text: 'Toplam 6 puana ulaşıyor musunuz?',
+    hint: 'Puanlar: Almanya\'da kısmi tanınma 4; son 7 yılda 5 yıl deneyim veya Almanca B2 3; Almanca B1, son 5 yılda 2 yıl deneyim veya 35 yaş altı 2; Almanca A2, 35–40 yaş, İngilizce C1, son 5 yılda 6 ay Almanya\'da kalış, kıtlık mesleği veya şartları sağlayan partner 1\'er puan.',
     options: [
-      { key: 'english', label: '🇬🇧  İngilizce B2+ seviyesinde biliyorum',            next: 'RESULT:CHANCENKARTE' },
-      { key: 'prev',    label: "🏛️  Daha önce Almanya'da çalıştım veya okudum",       next: 'RESULT:CHANCENKARTE' },
-      { key: 'young',   label: '🎂  35 yaşın altındayım',                              next: 'RESULT:CHANCENKARTE' },
-      { key: 'no',      label: '✗  Hiçbiri benim için geçerli değil',                 next: 'RESULT:JOB_SEEKER' },
+      { key: 'yes', label: 'Evet, en az 6 puanım var',              next: 'RESULT:CHANCENKARTE' },
+      { key: 'no',  label: 'Hayır, 6 puanın altında kalıyorum',     next: 'RESULT:LANGUAGE_VISA' },
     ],
   },
   {
     id: 'Q12',
     text: "Almanya'da tanınan mesleki eğitim sertifikanız var mı? (IHK, HWK vb.)",
     options: [
-      { key: 'yes',     label: '✓  Evet, tanınmış mesleki sertifikam var',            next: 'RESULT:JOB_SEEKER_VOC' },
-      { key: 'process', label: '🔄  Tanınma başvurusu yaptım, bekliyorum',            next: 'RESULT:RECOGNITION_VISA' },
-      { key: 'no',      label: '✗  Hayır',                                             next: 'Q12B' },
+      { key: 'yes',     label: 'Evet, tanınmış mesleki sertifikam var',                              next: 'RESULT:JOB_SEEKER_VOC' },
+      { key: 'foreign', label: 'Türkiye\'de devletçe tanınan en az 2 yıllık meslek eğitimim var',     next: 'Q11' },
+      { key: 'process', label: 'Tanınma başvurusu yaptım, bekliyorum',                              next: 'RESULT:RECOGNITION_VISA' },
+      { key: 'no',      label: 'Hayır',                                                              next: 'Q12B' },
     ],
   },
   {
     id: 'Q12B',
-    text: 'BT / Yazılım alanında 3+ yıl deneyiminiz var mı?',
-    hint: 'BT uzmanı vizesi iş teklifi gerektirse de, kariyer planınız için bilinmesi önemlidir.',
+    text: 'BT / Yazılım alanında deneyiminiz var mı?',
+    hint: 'Diplomasız BT uzmanları da çalışabilir ama Almanya\'dan iş teklifi gerekir.',
     options: [
-      { key: 'yes', label: '💻  Evet, 3+ yıl BT / yazılım deneyimim var',  next: 'RESULT:LIMITED_IT' },
-      { key: 'no',  label: '✗  Hayır',                                       next: 'RESULT:LIMITED' },
+      { key: 'yes', label: 'Evet, son 5 yılda en az 2 yıl BT / yazılım deneyimim var',  next: 'RESULT:LIMITED_IT' },
+      { key: 'no',  label: 'Hayır',                                                    next: 'RESULT:LIMITED' },
     ],
   },
 
@@ -157,10 +226,10 @@ export const QUESTIONS: Question[] = [
     id: 'Q_STUDY',
     text: 'Ne tür bir eğitim almak istiyorsunuz?',
     options: [
-      { key: 'bachelor',       label: '🎓  Lisans / Yüksek lisans (kabul mektubum var)',          next: 'RESULT:STUDENT' },
-      { key: 'bachelor_apply', label: '📋  Lisans / Yüksek lisans (henüz başvurmadım)',           next: 'RESULT:STUDENT_APPLY' },
-      { key: 'phd',            label: '🔬  Doktora / Araştırma programı',                         next: 'RESULT:RESEARCH' },
-      { key: 'studienkolleg',  label: '📚  Studienkolleg (lise denkliği / hazırlık yılı)',        next: 'RESULT:STUDIENKOLLEG' },
+      { key: 'bachelor',       label: 'Lisans / Yüksek lisans (kabul mektubum var)',       next: 'RESULT:STUDENT' },
+      { key: 'bachelor_apply', label: 'Lisans / Yüksek lisans (henüz başvurmadım)',        next: 'RESULT:STUDENT_APPLY' },
+      { key: 'phd',            label: 'Doktora / Araştırma programı',                      next: 'RESULT:RESEARCH' },
+      { key: 'studienkolleg',  label: 'Studienkolleg (lise denkliği / hazırlık yılı)',     next: 'RESULT:STUDIENKOLLEG' },
     ],
   },
 
@@ -170,8 +239,8 @@ export const QUESTIONS: Question[] = [
     text: "Almanya'dan imzalı Ausbildung sözleşmeniz (Ausbildungsvertrag) var mı?",
     hint: 'Sözleşme, vize başvurusunun temelidir.',
     options: [
-      { key: 'yes', label: '✓  Evet, imzalı sözleşmem var',     next: 'Q_AUSB2' },
-      { key: 'no',  label: '✗  Hayır, henüz arıyorum',           next: 'RESULT:AUSBILDUNG' },
+      { key: 'yes', label: 'Evet, imzalı sözleşmem var',  next: 'Q_AUSB2' },
+      { key: 'no',  label: 'Hayır, henüz arıyorum',       next: 'RESULT:AUSBILDUNG' },
     ],
   },
   {
@@ -179,9 +248,9 @@ export const QUESTIONS: Question[] = [
     text: 'Almanca dil seviyeniz nedir?',
     hint: 'Çoğu Ausbildung programı en az B1 Almanca gerektirmektedir.',
     options: [
-      { key: 'b1plus', label: '✓  B1 veya üzeri',                  next: 'RESULT:AUSBILDUNG' },
-      { key: 'a2',     label: '⚠️  A1 – A2 arası (temel düzey)',    next: 'RESULT:AUSBILDUNG_PREP' },
-      { key: 'none',   label: '❌  Almancam yok / sıfır başlangıç', next: 'RESULT:AUSBILDUNG_PREP' },
+      { key: 'b1plus', label: 'B1 veya üzeri',                    next: 'RESULT:AUSBILDUNG' },
+      { key: 'a2',     label: 'A1 – A2 arası (temel düzey)',      next: 'RESULT:AUSBILDUNG_PREP' },
+      { key: 'none',   label: 'Almancam yok / sıfır başlangıç',   next: 'RESULT:AUSBILDUNG_PREP' },
     ],
   },
 
@@ -190,9 +259,9 @@ export const QUESTIONS: Question[] = [
     id: 'Q_FAM',
     text: "Almanya'da sizden önce giden, yanına katılmak istediğiniz kişi kim?",
     options: [
-      { key: 'spouse',  label: '💑  Eş veya kayıtlı partner (Lebenspartner)',              next: 'Q_FAM2' },
-      { key: 'parent',  label: "👨‍👩‍👦  Anne / babam (onların yanına gidiyorum, 18+ yetişkin)", next: 'RESULT:FAMILY_ADULT' },
-      { key: 'child',   label: '👶  Ebeveynimin yanına (reşit değilim, 18 altı)',           next: 'RESULT:FAMILY' },
+      { key: 'spouse', label: 'Eş veya kayıtlı partner (Lebenspartner)',                   next: 'Q_FAM2' },
+      { key: 'parent', label: 'Anne / babam (onların yanına gidiyorum, 18+ yetişkin)',     next: 'RESULT:FAMILY_ADULT' },
+      { key: 'child',  label: 'Ebeveynimin yanına (reşit değilim, 18 altı)',               next: 'RESULT:FAMILY' },
     ],
   },
   {
@@ -200,19 +269,20 @@ export const QUESTIONS: Question[] = [
     text: "Almanya'daki eşinizin oturma izni türü nedir?",
     hint: 'İzin türü, aile birleşimi şartlarını ve A1 zorunluluğunu doğrudan etkiler.',
     options: [
-      { key: 'bluecard', label: '🔵  EU Mavi Kart',                                      next: 'RESULT:FAMILY_BLUE' },
-      { key: 'nied',     label: '🏠  Niederlassungserlaubnis (kalıcı oturma izni)',        next: 'RESULT:FAMILY_BLUE' },
-      { key: 'work',     label: '💼  Çalışma vizesi / geçici oturma izni',                next: 'Q_FAM3' },
-      { key: 'refugee',  label: '🛡️  Mülteci / İnsani koruma statüsü',                    next: 'RESULT:FAMILY_REFUGEE' },
+      { key: 'bluecard', label: 'EU Mavi Kart',                                                       next: 'RESULT:FAMILY_BLUE' },
+      { key: 'skilled',  label: 'Nitelikli çalışan, BT uzmanı veya araştırmacı izni (§18a, §18b, §19c, §18d)', next: 'RESULT:FAMILY_BLUE' },
+      { key: 'nied',     label: 'Niederlassungserlaubnis (kalıcı oturma izni)',                       next: 'Q_FAM3' },
+      { key: 'work',     label: 'Alman vatandaşı ya da diğer bir oturma izni',                        next: 'Q_FAM3' },
+      { key: 'refugee',  label: 'Mülteci / İnsani koruma statüsü',                                    next: 'RESULT:FAMILY_REFUGEE' },
     ],
   },
   {
     id: 'Q_FAM3',
     text: 'A1 Almanca sertifikanız var mı?',
-    hint: 'Çalışma vizesi sahibinin eşi için genellikle A1 dil seviyesi zorunludur.',
+    hint: 'Alman vatandaşının, kalıcı oturma izni sahibinin ve diğer izin sahiplerinin eşi için genellikle A1 dil seviyesi zorunludur.',
     options: [
-      { key: 'yes', label: '✓  Evet, A1 veya üzeri Almanca sertifikam var',  next: 'RESULT:FAMILY' },
-      { key: 'no',  label: '✗  Hayır, henüz Almancam yok',                    next: 'RESULT:FAMILY_NO_GERMAN' },
+      { key: 'yes', label: 'Evet, A1 veya üzeri Almanca sertifikam var',  next: 'RESULT:FAMILY' },
+      { key: 'no',  label: 'Hayır, henüz Almancam yok',                   next: 'RESULT:FAMILY_NO_GERMAN' },
     ],
   },
 
@@ -222,9 +292,9 @@ export const QUESTIONS: Question[] = [
     text: 'Serbest meslek türünüz nedir?',
     hint: '"Freie Berufe" kapsamındaki freelancerlar ile şirket kuranlar için farklı süreçler geçerlidir.',
     options: [
-      { key: 'freelancer', label: '💻  Freelancer — BT, tasarım, danışmanlık, içerik üretimi',  next: 'RESULT:FREELANCER' },
-      { key: 'artist',     label: '🎨  Sanat / Kültür / Medya alanında serbest çalışma',         next: 'RESULT:FREELANCER' },
-      { key: 'startup',    label: '🏢  Şirket kurmak / Girişimcilik / E-ticaret',                next: 'RESULT:SELF_EMPLOY' },
+      { key: 'freelancer', label: 'Freelancer: BT, tasarım, danışmanlık, içerik üretimi',  next: 'RESULT:FREELANCER' },
+      { key: 'artist',     label: 'Sanat / Kültür / Medya alanında serbest çalışma',       next: 'RESULT:FREELANCER' },
+      { key: 'startup',    label: 'Şirket kurmak / Girişimcilik / E-ticaret',              next: 'RESULT:SELF_EMPLOY' },
     ],
   },
 ];
@@ -234,7 +304,7 @@ export const RESULTS: VisaResult[] = [
   {
     id: 'SCHENGEN',
     title: 'Schengen Vizesi',
-    subtitle: 'Kısa Süreli C Vizesi — Turizm / İş Ziyareti / Aile Ziyareti',
+    subtitle: 'Kısa Süreli C Vizesi: Turizm / İş Ziyareti / Aile Ziyareti',
     color: 'green',
     requirements: [
       'Geçerli pasaport (en az 6 ay geçerli, 2 boş sayfa)',
@@ -245,39 +315,39 @@ export const RESULTS: VisaResult[] = [
       'Kalış amacına göre ek belgeler (davet mektubu, iş görüşme belgesi vb.)',
     ],
     steps: [
-      'Almanya Büyükelçiliği web sitesinden randevu alın',
+      'Almanya Büyükelçiliği / başkonsolosluğu veya yetkili vize merkezinden randevu alın',
       'Başvuru formunu doldurup belgelerinizi hazırlayın',
-      'Vize ücretini ödeyin (80 €)',
+      `Vize ücretini ödeyin (${SCHENGEN_FEE}; vize merkezi hizmet bedeli ayrıca alınır)`,
       'Biyometrik fotoğraf ve parmak izi için şahsen başvurun',
-      'Ortalama 2–4 hafta içinde sonuç açıklanır',
+      'İşlem süresi dönem ve temsilciliğe göre değişir; seyahatten en az birkaç hafta önce başvurun',
     ],
     note: 'Schengen vizesiyle 180 günlük periyotta en fazla 90 gün kalabilirsiniz. Bu süre uzatılamaz; aşılırsa ciddi yaptırımlar uygulanır.',
   },
   {
     id: 'LANGUAGE_VISA',
     title: 'Dil Kursu Vizesi',
-    subtitle: 'Almanca Dil Kursu — Ulusal Vize (D Vizesi, 3 aydan uzun)',
+    subtitle: 'Almanca Dil Kursu: Ulusal Vize (D Vizesi, 3 aydan uzun)',
     color: 'green',
     requirements: [
-      'Almanya\'daki dil okulundan kayıt / kabul belgesi',
+      'Almanya\'daki dil okulundan kayıt / kabul belgesi (yoğun kurs)',
       '3 aydan uzun kurs için ulusal vize (D vizesi) gerekir',
-      'Finansal yeterlilik (aylık 700–1.000 € yaşam gideri)',
+      `Finansal yeterlilik (öğrenci tutarı kadar, 2026: ${BLOCKED_ACCOUNT_2026})`,
       'Sağlık sigortası',
       'Konaklama adresi veya yurt rezervasyonu',
     ],
     steps: [
       'Goethe-Institut, telc veya özel bir dil okulu seçin ve kayıt yaptırın',
       '3 aydan kısa kurslar için Schengen vizesi yeterlidir',
-      '3 ayı geçen kurslar için Almanya Büyükelçiliği\'nden ulusal vize randevusu alın',
-      'Finansal kanıt için banka hesap özeti veya bloke hesap hazırlayın',
-      'Kursu bitirince Ausbildung, üniversite veya Fachkräftevisa süreçlerine geçebilirsiniz',
+      `3 ayı geçen kurslar için ulusal vize randevusu alın (vize ücreti ${NATIONAL_VISA_FEE})`,
+      'Finansal kanıt için bloke hesap hazırlayın',
+      'Kursu bitirince Ausbildung, üniversite veya Chancenkarte süreçlerine geçebilirsiniz',
     ],
-    note: 'Almanca öğrenmek; Ausbildung, Chancenkarte ve aile birleşimi vizelerinde ciddi avantaj sağlar. Erken başlamak her zaman kazandırır.',
+    note: 'Almanca öğrenmek; Ausbildung, Chancenkarte (B1 2 puan, B2 3 puan) ve aile birleşimi vizelerinde ciddi avantaj sağlar. Erken başlamak her zaman kazandırır.',
   },
   {
     id: 'RECOGNITION_VISA',
     title: 'Tanınma Hazırlık Vizesi',
-    subtitle: 'Anerkennungsvisum — Denklik Süreci (§16d AufenthG)',
+    subtitle: 'Anerkennungsvisum: Denklik Süreci (§16d AufenthG)',
     color: 'yellow',
     requirements: [
       'Almanya\'da tanınma süreci başlatılmış diploma veya mesleki sertifika',
@@ -294,19 +364,19 @@ export const RESULTS: VisaResult[] = [
       'Almanya\'ya gelerek tanınma sürecini tamamlayın',
       'Tanınma tamamlanınca Fachkräftevisa veya Mavi Kart\'a geçiş yapın',
     ],
-    note: 'Tanınma ortalama 3–6 ay sürebilir. §16d kapsamında bazı sektörlerde tanınma tamamlanmadan pratik eğitimle çalışma imkânı vardır.',
+    note: 'Tanınma ortalama 3–6 ay sürebilir. §16d kapsamında (ör. tanınma ortaklığı) bazı durumlarda tanınma tamamlanmadan çalışmaya başlamak mümkündür.',
   },
   {
     id: 'FREELANCER',
     title: 'Serbest Meslek Vizesi (Freiberufler)',
-    subtitle: 'Freelancer / Bağımsız Uzman — §21 Abs. 5 AufenthG',
+    subtitle: 'Freelancer / Bağımsız Uzman: §21 Abs. 5 AufenthG',
     color: 'orange',
     requirements: [
       'BT, tasarım, danışmanlık, sanat veya medya alanında faaliyet',
       'Almanya\'dan veya uluslararası müşteri sözleşmeleri / iş teklifleri',
       'Mesleki yeterlilik belgesi (diploma veya güçlü portföy)',
-      'Yeterli başlangıç sermayesi (en az 6 aylık yaşam gideri)',
-      'Sağlık sigortası (özel, zorunlu)',
+      'Yeterli başlangıç sermayesi (en az 6 aylık yaşam gideri önerilir)',
+      'Sağlık sigortası',
     ],
     steps: [
       'Müşteri sözleşmelerini veya iş tekliflerini toplayın',
@@ -324,10 +394,10 @@ export const RESULTS: VisaResult[] = [
     subtitle: 'Kabul mektubunuz olmadan öğrenci vizesi başvurusu mümkün değildir',
     color: 'yellow',
     requirements: [
-      'Üniversiteden kabul mektubu (Zulassungsbescheid / Einschreibebescheinigung)',
+      'Üniversiteden kabul mektubu (Zulassungsbescheid)',
       'Almanca veya İngilizce dil yeterliliği (programa göre)',
       'Lise diploması veya Studienkolleg denklik belgesi',
-      'Bloke hesap: ~11.904 €/yıl (2025 itibarıyla aylık 992 €)',
+      `Bloke hesap: 2026'da ${BLOCKED_ACCOUNT_2026}`,
       'Sağlık sigortası',
     ],
     steps: [
@@ -335,20 +405,20 @@ export const RESULTS: VisaResult[] = [
       'DAAD burs olanaklarını araştırın (daad.de)',
       'Almanca gerekiyorsa TestDaF veya DSH sınavına hazırlanın',
       'Kabul mektubunu aldıktan sonra vize başvurusu yapın',
-      'Deutsche Bank, Fintiba veya Coracle üzerinden bloke hesap açın',
+      'Yetkili bir sağlayıcı üzerinden bloke hesap açın',
     ],
     note: 'Türkiye mezunları için uni-assist.de üzerinden başvuru çoğu üniversitede zorunludur. Başvuru dönemleri: Ocak (yaz yarıyılı / Sommersemester) ve Mayıs–Temmuz (kış yarıyılı / Wintersemester).',
   },
   {
     id: 'STUDIENKOLLEG',
     title: 'Studienkolleg Vizesi',
-    subtitle: 'Yükseköğretime Hazırlık — Feststellungsprüfung Sınavı',
+    subtitle: 'Yükseköğretime Hazırlık: Feststellungsprüfung Sınavı',
     color: 'green',
     requirements: [
       'Studienkolleg\'den kabul mektubu',
       'Türk lise diploması (Almanya\'da doğrudan kabul görmeyen durumlarda gerekli)',
       'Almanca dil seviyesi B1–B2 (programa göre)',
-      'Bloke hesap: ~11.904 €/yıl',
+      `Bloke hesap: 2026'da ${BLOCKED_ACCOUNT_2026}`,
       'Sağlık sigortası',
     ],
     steps: [
@@ -358,12 +428,12 @@ export const RESULTS: VisaResult[] = [
       '1 yıllık hazırlığı tamamlayın',
       'Feststellungsprüfung sınavını geçerek istediğiniz üniversiteye başvurun',
     ],
-    note: 'Türk lise diplomasının kabul durumu anabin.de üzerinden kontrol edilebilir. Bazı üniversiteler Studienkolleg olmadan da kabul edebilir.',
+    note: 'Türk lise diplomasının kabul durumu anabin.kmk.org üzerinden kontrol edilebilir. Bazı üniversiteler Studienkolleg olmadan da kabul edebilir.',
   },
   {
     id: 'AUSBILDUNG_PREP',
     title: 'Önce Almanca Öğrenin',
-    subtitle: 'Ausbildung için dil hazırlığı gerekiyor — B1 hedefleyin',
+    subtitle: 'Ausbildung için dil hazırlığı gerekiyor: B1 hedefleyin',
     color: 'yellow',
     requirements: [
       'En az B1 Almanca (çoğu Ausbildung programı için zorunlu)',
@@ -371,38 +441,38 @@ export const RESULTS: VisaResult[] = [
       'Almanya\'daki Ausbildung firmasından imzalı sözleşme',
     ],
     steps: [
-      'Goethe-Institut, telc veya çevrimiçi (italki, Duolingo) ile Almanca öğrenmeye başlayın',
+      'Goethe-Institut, telc veya çevrimiçi kurslarla Almanca öğrenmeye başlayın',
       'B1 sertifikası alın (Goethe-Zertifikat B1 veya telc Deutsch B1)',
       'make-it-in-germany.com üzerinden Ausbildung fırsatlarını araştırın',
       'Başvuruları gönderin ve Ausbildungsvertrag imzalayın',
       'Sözleşmeyle birlikte §16a AufenthG kapsamında vize başvurusu yapın',
     ],
-    note: 'Yoğun Almanca kurslarıyla B1 seviyesine 6–12 ayda ulaşmak mümkündür. Ausbildung süresince aylık 800–1.000 € eğitim maaşı alırsınız.',
+    note: `Yoğun Almanca kurslarıyla B1 seviyesine 6–12 ayda ulaşmak mümkündür. Yasal asgari Ausbildung ücreti 2027'de başlayan eğitimlerde ${AUSBILDUNG_MIN_PAY_2027}; toplu sözleşmeli işyerlerinde genellikle daha yüksektir.`,
   },
   {
     id: 'FAMILY_BLUE',
-    title: 'Mavi Kart / Kalıcı İzin Sahibine Aile Birleşimi',
-    subtitle: 'Familiennachzug — EU Mavi Kart veya Niederlassungserlaubnis',
+    title: 'Mavi Kart veya Nitelikli Çalışan Eşine Aile Birleşimi',
+    subtitle: 'Familiennachzug: A1 Almanca şartı aranmaz',
     color: 'green',
     requirements: [
-      'Eşin geçerli EU Mavi Kart veya Niederlassungserlaubnis belgesi',
+      'Eşin geçerli EU Mavi Kart\'ı veya §18a, §18b, §18d, §19c kapsamında oturma izni',
       'Apostilli ve Almancaya tercüme edilmiş evlilik cüzdanı',
-      'Yeterli yaşam alanı ve gelir (sponsor)',
+      'Geçim güvencesi (sponsor eşin geliri)',
       'Sağlık sigortası',
-      'A1 Almanca — Mavi Kart sahipleri için genellikle MUAF tutulur',
+      'A1 Almanca şartı yoktur (§30 Abs. 1 Satz 3 Nr. 5 AufenthG)',
     ],
     steps: [
-      'Eşin Mavi Kart / NE fotokopisi alın',
+      'Eşin oturma izni kartının fotokopisini alın',
       'Evlilik cüzdanını apostille onaylatın',
       'Türkçe belgeleri yeminli tercümana onaylattırın',
-      'Almanya Büyükelçiliği\'nden randevu alarak aile birleşimi vizesi başvurusu yapın',
+      `Almanya Büyükelçiliği'nden randevu alarak aile birleşimi vizesi başvurusu yapın (vize ücreti ${NATIONAL_VISA_FEE})`,
     ],
-    note: 'Mavi Kart sahiplerinin eşleri A1 dil şartından muaf olabilir ve çalışma izni almaksızın Almanya\'ya gelebilir. Bu diğer vize türlerine göre önemli bir avantajdır.',
+    note: 'Bu izin türlerinde eşler A1 dil şartından muaftır ve Almanya\'da ayrıca çalışma izni almadan çalışabilir.',
   },
   {
     id: 'FAMILY_ADULT',
     title: 'Yetişkin Çocuk / Ebeveyn Birleşimi',
-    subtitle: 'Familiennachzug §36 AufenthG — İstisnai Durumlar',
+    subtitle: 'Familiennachzug §36 AufenthG: İstisnai Durumlar',
     color: 'orange',
     requirements: [
       'Almanya\'daki aile üyesinin geçerli oturma izni',
@@ -421,11 +491,11 @@ export const RESULTS: VisaResult[] = [
   {
     id: 'FAMILY_REFUGEE',
     title: 'Mülteci Statüsüne Aile Birleşimi',
-    subtitle: 'Familiennachzug — Mülteci / Koruma Statüsü Sahibine',
+    subtitle: 'Familiennachzug: Mülteci / Koruma Statüsü Sahibine',
     color: 'orange',
     requirements: [
       'Almanya\'da tanınan mültecilik (Flüchtlingsstatus) veya sübsidier koruma statüsü',
-      'Aile bağını kanıtlayan belgeler (evlilik / doğum — apostilli)',
+      'Aile bağını kanıtlayan belgeler (evlilik / doğum, apostilli)',
       'Tanınma kararından itibaren 3 aylık süreyi kaçırmamak (daha kolay süreç için)',
     ],
     steps: [
@@ -443,28 +513,29 @@ export const RESULTS: VisaResult[] = [
     color: 'yellow',
     requirements: [
       'A1 Almanca sertifikası (Goethe veya telc)',
-      'Çalışma vizesi sahibi eşin davet ve sponsorluk belgesi',
+      'Almanya\'daki eşin davet ve sponsorluk belgesi',
       'Yeterli yaşam alanı ve gelir',
       'Apostilli evlilik cüzdanı',
     ],
     steps: [
-      'Türkiye\'deki Goethe-Institut, telc veya İFSAK\'ta A1 kursuna yazılın',
+      'Türkiye\'deki Goethe-Institut veya telc sınav merkezlerinde A1 kursuna yazılın',
       'A1 sınavını geçerek sertifikayı alın (2–4 ay)',
       'Eşinizden davet mektubu ve sponsorluk belgelerini temin edin',
       'Almanya Büyükelçiliği\'ne aile birleşimi vizesi için başvurun',
     ],
-    note: 'A1 sınavı zor değildir; temel selamlaşma, sayılar ve basit cümle kalıplarını kapsar. İstisna: eş AB vatandaşıysa veya Mavi Kart sahibiyse A1 gerekmeyebilir.',
+    note: 'A1 sınavı zor değildir; temel selamlaşma, sayılar ve basit cümle kalıplarını kapsar. İstisna: eşiniz AB vatandaşıysa ya da Mavi Kart, nitelikli çalışan (§18a/§18b), BT uzmanı (§19c) veya araştırmacı (§18d) izniyle Almanya\'daysa A1 aranmaz.',
   },
   {
     id: 'LIMITED_IT',
-    title: 'BT Uzmanı Vizesi Potansiyeli Var — Önce İş Teklifi Alın',
-    subtitle: '§19c AufenthG kapsamında iş teklifi zorunludur',
+    title: 'BT Uzmanı Vizesi Potansiyeli Var: Önce İş Teklifi Alın',
+    subtitle: '§19c AufenthG ve §6 BeschV kapsamında iş teklifi zorunludur',
     color: 'yellow',
     requirements: [
       'Almanya\'dan imzalı iş sözleşmesi (şu an eksik)',
-      'En az 3 yıl güncel BT deneyimi (mevcut)',
+      'Son 5 yılda en az 2 yıl BT deneyimi (mevcut)',
+      `Yıllık brüt maaş en az ${IT_SALARY_2026} (2026) ya da toplu sözleşmeye bağlı işveren`,
       'Deneyim belgeleri (referans mektubu, eski sözleşmeler, LinkedIn)',
-      'Diploma zorunlu değil — deneyim yeterli',
+      'Diploma ve Almanca zorunlu değil',
     ],
     steps: [
       'LinkedIn, XING veya StepStone\'da Alman şirketlere aktif başvuru yapın',
@@ -472,160 +543,166 @@ export const RESULTS: VisaResult[] = [
       'İngilizce güçlüyse Almanca şartı olmayan pozisyonları hedefleyin',
       'İş teklifi alındığında §19c AufenthG kapsamında vize başvurusu yapın',
     ],
-    note: 'BT uzmanı vizesinde diploma şartı yoktur; 3+ yıl deneyim yeterlidir. Bir iş teklifi almanız durumunda vize süreci oldukça hızlıdır.',
+    note: `BT uzmanı vizesinde diploma şartı yoktur. Son 7 yılda en az 3 yıl deneyim ve en az ${BLUE_CARD_REDUCED_2026} maaşla diplomasız EU Mavi Kart da mümkündür (§18g Abs. 2 AufenthG). ${PROVISIONAL_2027}`,
   },
 
   // ── MEVCUT SONUÇLAR ───────────────────────────────────────────────────────
   {
     id: 'BLUE_CARD',
     title: 'EU Mavi Kart',
-    subtitle: 'EU Blue Card — Yüksek Vasıflı Çalışan',
+    subtitle: 'EU Blue Card: Yüksek Vasıflı Çalışan (§18g AufenthG)',
     color: 'blue',
     requirements: [
-      'Almanya veya AB tarafından tanınmış üniversite diploması',
-      'Yıllık brüt ≥ 45.300 € (kıtlık mesleklerinde ≥ 41.042 €)',
-      'Türkiye mezunları için diplomanın anabin.de üzerinden teyidi',
+      'Almanya\'da tanınan veya Alman diplomasına denk üniversite diploması',
+      `Yıllık brüt maaş 2026'da en az ${BLUE_CARD_2026} (kıtlık meslekleri ve son 3 yılda mezun olanlar için ${BLUE_CARD_REDUCED_2026})`,
+      'En az 6 ay süreli iş sözleşmesi veya bağlayıcı iş teklifi',
+      'Türkiye mezunları için diplomanın anabin.kmk.org üzerinden teyidi',
       'Sağlık sigortası kanıtı',
     ],
     steps: [
-      'Diplomanızın tanınırlığını anabin.de üzerinden kontrol edin',
-      'Gerekiyorsa Statement of Comparability (KMK) belgesi alın',
-      'Almanya Büyükelçiliği\'ne ulusal vize başvurusu yapın',
+      'Diplomanızın tanınırlığını anabin.kmk.org üzerinden kontrol edin',
+      'Gerekiyorsa ZAB\'dan denklik belgesi (Zeugnisbewertung) alın',
+      `Almanya Büyükelçiliği'ne ulusal vize başvurusu yapın (vize ücreti ${NATIONAL_VISA_FEE})`,
       'Almanya\'ya geldikten sonra Ausländerbehörde\'den Mavi Kart alın',
     ],
-    note: '21 ay B1 Almancayla kalıcı oturma izni (Niederlassungserlaubnis) alabilirsiniz. Eşiniz çalışma izni almadan gelebilir ve çalışabilir.',
+    note: `Kalıcı oturma izni: A1 Almancayla 27 ay, B1 ile 21 ay sonra (§18c Abs. 2 AufenthG). Eşiniz A1 şartı olmadan gelebilir ve çalışabilir. ${PROVISIONAL_2027} Yasal formüle göre 2027 eşikleri ${BLUE_CARD_2027_EXPECTED} / ${BLUE_CARD_REDUCED_2027_EXPECTED} olacak.`,
   },
   {
     id: 'FACHKRAFT_UNI',
     title: 'Fachkräftevisa',
-    subtitle: 'Vasıflı Çalışan Vizesi — Üniversite Mezunu (§18b AufenthG)',
+    subtitle: 'Vasıflı Çalışan Vizesi: Üniversite Mezunu (§18b AufenthG)',
     color: 'blue',
     requirements: [
-      'Tanınmış üniversite diploması (ilgili meslekte)',
-      'Almanya\'dan iş sözleşmesi (maaş alt sınırı yoktur)',
-      'Diplomanın tanınması veya denklik belgesi (KMK / ZAB)',
+      'Almanya\'da tanınan üniversite diploması',
+      'Almanya\'dan nitelikli bir iş için iş sözleşmesi (genel maaş alt sınırı yoktur)',
+      'Diplomanın tanınması veya denklik belgesi (anabin / ZAB)',
+      `45 yaş ve üzeri ilk başvuruda yıllık brüt en az ${AGE45_SALARY_2026} (2026) veya yeterli emeklilik güvencesi`,
     ],
     steps: [
-      'Diplomanızı anabin.de ve uni-assist.de üzerinden kontrol edin',
+      'Diplomanızı anabin.kmk.org üzerinden kontrol edin',
       'İşvereninizden imzalı iş sözleşmesini temin edin',
-      'Almanya Büyükelçiliği\'ne §18b AufenthG kapsamında başvurun',
+      `Almanya Büyükelçiliği'ne §18b AufenthG kapsamında başvurun (vize ücreti ${NATIONAL_VISA_FEE})`,
       'Almanya\'ya geldikten sonra Aufenthaltstitel için Ausländerbehörde\'ye gidin',
     ],
+    note: '2024\'ten beri vasıflı çalışanlar yalnızca eğitim aldıkları alanla sınırlı kalmadan her nitelikli işte çalışabilir.',
   },
   {
     id: 'FACHKRAFT_VOC',
     title: 'Fachkräftevisa',
-    subtitle: 'Vasıflı Çalışan Vizesi — Mesleki Eğitim (§18a AufenthG)',
+    subtitle: 'Vasıflı Çalışan Vizesi: Mesleki Eğitim (§18a AufenthG)',
     color: 'blue',
     requirements: [
       'Almanya\'da tanınan mesleki eğitim sertifikası (IHK, HWK vb.)',
-      'Almanya\'dan iş sözleşmesi',
-      'Sertifikanın tanınması için ZAB veya ilgili kurum onayı',
+      'Almanya\'dan nitelikli bir iş için iş sözleşmesi',
+      'Sertifikanın tanınması için ilgili kurum onayı',
+      `45 yaş ve üzeri ilk başvuruda yıllık brüt en az ${AGE45_SALARY_2026} (2026) veya yeterli emeklilik güvencesi`,
     ],
     steps: [
       'Mesleki sertifikanızın tanınırlığını anerkennung-in-deutschland.de\'den kontrol edin',
       'Tanınma başvurusu için belgeleri hazırlayın',
       'İşvereninizden iş sözleşmesini temin edin',
-      'Almanya Büyükelçiliği\'ne §18a AufenthG kapsamında başvurun',
+      `Almanya Büyükelçiliği'ne §18a AufenthG kapsamında başvurun (vize ücreti ${NATIONAL_VISA_FEE})`,
     ],
   },
   {
     id: 'IT_SPECIALIST',
     title: 'BT Uzmanı Vizesi',
-    subtitle: 'IT Specialist Visa — Diploma Şartı Yok (§19c AufenthG)',
+    subtitle: 'IT Specialist: Diploma Şartı Yok (§19c AufenthG, §6 BeschV)',
     color: 'blue',
     requirements: [
       'BT alanında Almanya\'dan iş sözleşmesi',
-      'En az 3 yıl güncel BT deneyimi (yazılım, siber güvenlik, veri vb.)',
-      'Diploma zorunlu değil — deneyim belgesi yeterlidir',
+      'Son 5 yılda en az 2 yıl BT deneyimi (yazılım, siber güvenlik, veri vb.)',
+      `Yıllık brüt maaş en az ${IT_SALARY_2026} (2026) ya da toplu sözleşmeye bağlı işveren`,
+      'Diploma ve Almanca zorunlu değil; deneyim belgesi yeterlidir',
     ],
     steps: [
       'İşvereninizle iş sözleşmesi imzalayın',
       'Deneyim belgelerini hazırlayın (referans mektupları, eski sözleşmeler)',
-      'Almanya Büyükelçiliği\'ne §19c AufenthG kapsamında başvurun',
+      `Almanya Büyükelçiliği'ne §19c AufenthG kapsamında başvurun (vize ücreti ${NATIONAL_VISA_FEE})`,
     ],
-    note: '2023 Fachkräfteeinwanderungsgesetz güncellemesiyle BT uzmanı vizesinin kapsamı genişletilmiştir. Maaş eşiği yoktur.',
+    note: `Son 7 yılda en az 3 yıl BT deneyimi ve en az ${BLUE_CARD_REDUCED_2026} maaşla diplomasız EU Mavi Kart da alınabilir (§18g Abs. 2 AufenthG). ${PROVISIONAL_2027}`,
   },
   {
     id: 'CHANCENKARTE',
     title: 'Chancenkarte',
-    subtitle: 'Fırsat Kartı — Puan Sistemli İş Arama (§20a AufenthG)',
+    subtitle: 'Fırsat Kartı: Puan Sistemli İş Arama (§20a AufenthG)',
     color: 'yellow',
     requirements: [
-      'Tanınmış üniversite diploması VEYA mesleki eğitim sertifikası',
-      'En az 2 yıl mesleki deneyim (son 5 yıl içinde)',
-      'Puan sistemi: Almanca A1=1pt / B2=2pt, İngilizce B2=1pt, Almanya bağlantısı=1pt, <35 yaş=1pt',
-      'Minimum 6 puan (veya yalnızca Almanca B2 ile)',
-      'Yeterli finansal kaynak (aylık ~1.100 €, toplam ~13.200 €)',
+      'Kendi ülkenizde devletçe tanınan üniversite diploması veya en az 2 yıllık meslek eğitimi',
+      'Asgari dil şartı: Almanca A1 veya İngilizce B2',
+      'En az 6 puan (kısmi tanınma, deneyim, Almanca, yaş, İngilizce C1, Almanya\'da önceki kalış, kıtlık mesleği, partner)',
+      `Geçim güvencesi: aylık en az ${CHANCENKARTE_FUNDS_2026} (2026; ör. bloke hesap)`,
+      'Sağlık sigortası',
     ],
     steps: [
-      'Puan hesaplamasını make-it-in-germany.com üzerinden yapın',
-      'Diplomanızın tanınırlığını teyit edin',
-      'Finansal kaynak için bloke hesap açın (Fintiba, Deutsche Bank vb.)',
-      'Almanya Büyükelçiliği\'ne başvurun',
-      'Almanya\'da 1 yıl içinde iş bularak Fachkräftevisa\'ya geçin',
+      'Puanınızı make-it-in-germany.com üzerindeki Chancenkarte testiyle kontrol edin',
+      'Diplomanızın veya meslek eğitiminizin devletçe tanındığını belgeleyin (anabin)',
+      'Geçim güvencesi için bloke hesap açın',
+      `Ulusal vize olarak başvurun (vize ücreti ${NATIONAL_VISA_FEE})`,
+      'Almanya\'da 1 yıl içinde iş bularak çalışma iznine geçin',
     ],
-    note: 'Kart süresince haftada 20 saat part-time çalışabilirsiniz. Almanya\'ya gelmeden iş teklifi almanıza gerek yoktur.',
+    note: `Kart en fazla 1 yıl geçerlidir; bu sürede haftada 20 saate kadar çalışabilir ve işverende 2 haftaya kadar deneme çalışması yapabilirsiniz. Belirli şartlarla 2 yıla kadar uzatılabilir (Folge-Chancenkarte). Geçim güvencesinin 2027 tutarı yayımlandığında güncellenecek.`,
   },
   {
     id: 'JOB_SEEKER',
-    title: 'İş Arama Vizesi',
-    subtitle: 'Job Seeker Visa — 6 Aylık Keşif (§20 AufenthG)',
+    title: 'Chancenkarte (Puansız Fachkraft Yolu)',
+    subtitle: 'Tanınmış Diplomayla Fırsat Kartı: §20a Abs. 1 Nr. 1 AufenthG',
     color: 'yellow',
     requirements: [
-      'Tanınmış üniversite diploması',
-      'Finansal kaynak kanıtı (yaklaşık 6.600 €, 6 ay için)',
+      'Almanya\'da tam tanınan üniversite diploması (anabin H+ ve eşdeğer bölüm ya da ZAB belgesi)',
+      'Puan ve dil şartı yoktur',
+      `Geçim güvencesi: aylık en az ${CHANCENKARTE_FUNDS_2026} (2026; ör. bloke hesap)`,
       'Sağlık sigortası',
-      'Almanca veya İngilizce dil bilgisi (zorunlu değil, faydalı)',
     ],
     steps: [
-      'Diplomanızın tanınırlığını kontrol edin',
-      'Finansal kanıt için bloke hesap açın',
-      'Almanya Büyükelçiliği\'ne §20 AufenthG kapsamında başvurun',
-      '6 ay içinde iş bularak Fachkräftevisa veya Mavi Kart\'a geçiş yapın',
+      'Diplomanızın tanınırlığını anabin.kmk.org veya ZAB üzerinden belgeleyin',
+      'Geçim güvencesi için bloke hesap açın',
+      `Ulusal vize olarak Chancenkarte başvurusu yapın (vize ücreti ${NATIONAL_VISA_FEE})`,
+      '1 yıl içinde iş bularak Fachkräftevisa veya Mavi Kart\'a geçiş yapın',
     ],
-    note: '6 aylık süre uzatılamaz. Süre dolmadan iş teklifi alınarak çalışma vizesine geçilmesi zorunludur.',
+    note: 'Eski 6 aylık iş arama vizesi (§20 AufenthG) Haziran 2024\'ten beri yurt dışından başvurular için Chancenkarte ile değiştirildi. Kart süresince haftada 20 saate kadar çalışabilirsiniz.',
   },
   {
     id: 'JOB_SEEKER_VOC',
-    title: 'İş Arama Vizesi',
-    subtitle: 'Job Seeker Visa — Mesleki Eğitim Mezunu (§20 AufenthG)',
+    title: 'Chancenkarte (Puansız Fachkraft Yolu)',
+    subtitle: 'Tanınmış Mesleki Eğitimle Fırsat Kartı: §20a Abs. 1 Nr. 1 AufenthG',
     color: 'yellow',
     requirements: [
-      'Almanya\'da tanınan mesleki eğitim sertifikası',
-      'Finansal kaynak kanıtı',
+      'Almanya\'da tam tanınan mesleki eğitim sertifikası',
+      'Puan ve dil şartı yoktur',
+      `Geçim güvencesi: aylık en az ${CHANCENKARTE_FUNDS_2026} (2026; ör. bloke hesap)`,
       'Sağlık sigortası',
     ],
     steps: [
       'Mesleki sertifikanızın tanınırlığını anerkennung-in-deutschland.de ile teyit edin',
-      'Finansal kanıt hazırlayın',
-      'Almanya Büyükelçiliği\'ne §20 AufenthG kapsamında başvurun',
+      'Geçim güvencesi için bloke hesap açın',
+      `Ulusal vize olarak Chancenkarte başvurusu yapın (vize ücreti ${NATIONAL_VISA_FEE})`,
       'Almanya\'da iş bularak Fachkräftevisa\'ya (§18a) geçiş yapın',
     ],
   },
   {
     id: 'STUDENT',
     title: 'Öğrenci Vizesi',
-    subtitle: 'Studienvisum — Üniversite Öğrencileri (§16b AufenthG)',
+    subtitle: 'Studienvisum: Üniversite Öğrencileri (§16b AufenthG)',
     color: 'green',
     requirements: [
       'Almanya\'daki üniversiteden kabul mektubu',
-      'Bloke hesap: ~11.904 €/yıl (aylık 992 €)',
+      `Bloke hesap: 2026'da ${BLOCKED_ACCOUNT_2026}`,
       'Sağlık sigortası',
       'Almanca veya İngilizce dil yeterliliği (programa göre)',
     ],
     steps: [
       'Almanya\'da üniversiteye başvurun (uni-assist.de veya doğrudan)',
       'Kabul mektubunu alın',
-      'Deutsche Bank, Fintiba veya Coracle\'da bloke hesap açın',
-      'Almanya Büyükelçiliği\'ne başvurun',
+      'Yetkili bir sağlayıcı üzerinden bloke hesap açın',
+      `Almanya Büyükelçiliği'ne başvurun (vize ücreti ${NATIONAL_VISA_FEE})`,
     ],
-    note: 'Mezuniyet sonrası 18 aylık iş arama vizesiyle (§20 AufenthG) Almanya\'da kalabilir, iş bulursanız doğrudan Fachkräftevisa\'ya geçiş yapabilirsiniz.',
+    note: 'Öğrenciyken yılda 140 tam veya 280 yarım gün çalışabilirsiniz. Mezuniyet sonrası 18 aya kadar iş arama izniyle (§20 AufenthG) Almanya\'da kalabilir, iş bulursanız Mavi Kart veya Fachkräftevisa\'ya geçebilirsiniz.',
   },
   {
     id: 'AUSBILDUNG',
     title: 'Ausbildung Vizesi',
-    subtitle: 'Ausbildungsvisum — Mesleki Eğitim (§16a AufenthG)',
+    subtitle: 'Ausbildungsvisum: Mesleki Eğitim (§16a AufenthG)',
     color: 'green',
     requirements: [
       'Almanya\'dan Ausbildungsvertrag (eğitim sözleşmesi)',
@@ -636,32 +713,32 @@ export const RESULTS: VisaResult[] = [
       'make-it-in-germany.com üzerinden Ausbildung fırsatlarını araştırın',
       'Firmalardan eğitim sözleşmesi temin edin',
       'Almanca dil sertifikası alın (Goethe veya telc B1)',
-      'Almanya Büyükelçiliği\'ne §16a AufenthG kapsamında başvurun',
+      `Almanya Büyükelçiliği'ne §16a AufenthG kapsamında başvurun (vize ücreti ${NATIONAL_VISA_FEE})`,
     ],
-    note: 'Sözleşmeniz yoksa önce make-it-in-germany.com veya ausbildung.de üzerinden başvurun. Ausbildung süresince aylık 800–1.000 € eğitim maaşı alırsınız. Bitirince doğrudan Fachkräftevisa\'ya geçiş yapılabilir.',
+    note: `Sözleşmeniz yoksa önce make-it-in-germany.com veya ausbildung.de üzerinden başvurun. Yasal asgari Ausbildung ücreti 2027'de başlayan eğitimlerde ${AUSBILDUNG_MIN_PAY_2027}. Bitirince doğrudan Fachkräftevisa'ya geçiş yapılabilir.`,
   },
   {
     id: 'FAMILY',
     title: 'Aile Birleşimi Vizesi',
-    subtitle: "Familiennachzug — Almanya'daki Aileye Katılım",
+    subtitle: "Familiennachzug: Almanya'daki Aileye Katılım",
     color: 'green',
     requirements: [
       'Almanya\'da geçerli oturma izni olan eş veya ebeveyn',
       'Yeterli yaşam alanı ve gelir (sponsor)',
-      'Temel Almanca (A1) dil bilgisi — eş için (bazı istisnalar geçerlidir)',
+      'Eşler için temel Almanca (A1) dil bilgisi (bazı istisnalar geçerlidir)',
       'Apostilli evlilik cüzdanı veya doğum belgesi',
     ],
     steps: [
       'Almanya\'daki yakınınızın oturma izni türünü teyit edin',
-      'A1 Almanca sertifikası alın (Goethe veya telc)',
+      'Gerekiyorsa A1 Almanca sertifikası alın (Goethe veya telc)',
       'Apostilli belgeleri hazırlayın ve Almancaya tercüme ettirin',
-      'Almanya Büyükelçiliği\'ne randevu alarak başvurun',
+      `Almanya Büyükelçiliği'ne randevu alarak başvurun (vize ücreti ${NATIONAL_VISA_FEE})`,
     ],
   },
   {
     id: 'RESEARCH',
     title: 'Araştırma Vizesi',
-    subtitle: 'Forschungsvisum — Araştırmacılar ve Doktora Öğrencileri (§18d AufenthG)',
+    subtitle: 'Forschungsvisum: Araştırmacılar ve Doktora Öğrencileri (§18d AufenthG)',
     color: 'green',
     requirements: [
       'Almanya\'daki araştırma kurumuyla hosting anlaşması (Aufnahmevereinbarung)',
@@ -678,7 +755,7 @@ export const RESULTS: VisaResult[] = [
   {
     id: 'SELF_EMPLOY',
     title: 'Serbest Meslek Vizesi',
-    subtitle: 'Selbstständigenvisum — Girişimci / Şirket Kurucusu (§21 AufenthG)',
+    subtitle: 'Selbstständigenvisum: Girişimci / Şirket Kurucusu (§21 AufenthG)',
     color: 'orange',
     requirements: [
       'Detaylı iş planı (Businessplan)',
@@ -700,7 +777,7 @@ export const RESULTS: VisaResult[] = [
     subtitle: 'Mevcut profille doğrudan vize almak zordur',
     color: 'red',
     requirements: [
-      'Tanınmış diploma veya mesleki sertifika zorunludur',
+      'Tanınmış diploma veya mesleki sertifika ya da kendi ülkenizde devletçe tanınan en az 2 yıllık meslek eğitimi gerekir',
       'İş teklifi olmadan başvuru neredeyse mümkün değildir',
     ],
     steps: [

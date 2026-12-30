@@ -5,6 +5,7 @@ import { ToolAccessGate } from '@/components/tools/ToolIntroPanel';
 import { ToolHero } from '@/components/tools/ToolHero';
 import { ToolInfoBand } from '@/components/tools/ToolInfoBand';
 import { STATES, TAX_CLASSES } from '@/lib/salary/types';
+import { getDefaultSalaryYear } from '@/lib/salary/parameters';
 import MaasClient from './MaasClient';
 import { SITE_URL } from '@/lib/utils/constants';
 
@@ -95,7 +96,7 @@ export default function MaasHesaplamaPage() {
           toolPath: '/maas-hesaplama',
         }}
       >
-        <MaasClient />
+        <MaasClient defaultYear={getDefaultSalaryYear()} />
       </ToolAccessGate>
       <ToolInfoBand why={WHY_TEXT} />
       <ToolFaq name="maas-hesaplama-sss" items={FAQ_ITEMS} />

@@ -1,13 +1,27 @@
-import { Metadata } from 'next';
+import type { Metadata } from 'next';
 import { createMetadata } from '@/lib/seo/metadata';
-import { GermanHolidayCalculator } from '@/components/holiday/german-holiday-calculator';
+import {
+  GermanHolidayCalculator,
+  germanHolidayIntro,
+  germanHolidayTitle,
+} from '@/components/holiday/german-holiday-calculator';
+import { resolveHolidayYear } from '@/constants/holidays';
 
-export const metadata: Metadata = createMetadata({
-  title: 'Almanya 2026 Tatil Planlayıcı',
-  description: 'Almanya 2026: Bundesland ve tarih aralığı seç – sistem toplam tatil, gerekli izin günleri, hafta sonları ve resmi tatilleri hesaplasın.',
-  path: '/tatil/almanya',
-});
+interface PageProps {
+  searchParams: Promise<{ yil?: string | string[] }>;
+}
 
-export default function AlmanyaTatilPage() {
-  return <GermanHolidayCalculator />;
+// Default year = current year in Europe/Berlin; `?yil=2026` / `?yil=2027` select a year.
+export async function generateMetadata({ searchParams }: PageProps): Promise<Metadata> {
+  const year = resolveHolidayYear((await searchParams).yil);
+  return createMetadata({
+    title: germanHolidayTitle(year),
+    description: germanHolidayIntro(year),
+    path: '/tatil/almanya',
+  });
+}
+
+export default async function AlmanyaTatilPage({ searchParams }: PageProps) {
+  const year = resolveHolidayYear((await searchParams).yil);
+  return <GermanHolidayCalculator year={year} />;
 }

@@ -3,9 +3,10 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { load } from 'cheerio';
 import { describe, expect, it } from 'vitest';
 
-import { INITIAL_MAAS_FORM, toSalaryInput } from '@/app/(site)/maas-hesaplama/maas-form-state';
+import { INITIAL_MAAS_FORM, createInitialMaasForm, toSalaryInput } from '@/app/(site)/maas-hesaplama/maas-form-state';
 import { MaasResults } from '@/app/(site)/maas-hesaplama/MaasResults';
 import { INITIAL_STEPSTONE_FORM, buildResult } from '@/app/(site)/stepstone-karsilastirma/stepstone-compare';
+import { StepstoneResults } from '@/app/(site)/stepstone-karsilastirma/StepstoneResults';
 import { ModeSelect } from '@/app/(site)/vatandaslik-testi/ModeSelect';
 import { QuizQuestion } from '@/app/(site)/vatandaslik-testi/QuizQuestion';
 import { formatSure, shuffleArray, type Soru } from '@/app/(site)/vatandaslik-testi/vatandaslik-data';
@@ -23,8 +24,9 @@ import { calculateEfficiency } from '@/lib/utils/holiday-calculator';
 const noop = () => undefined;
 
 describe('maaş form state', () => {
-  it('maps the default form to the same SalaryInput the old client built', () => {
+  it('maps the default form to the SalaryInput (year and official average Zusatzbeitrag)', () => {
     expect(toSalaryInput(INITIAL_MAAS_FORM)).toEqual({
+      year: 2027,
       amount: 5000,
       period: 'monthly',
       type: 'gross',
@@ -38,7 +40,7 @@ describe('maaş form state', () => {
       childAllowance: 0,
       insuranceType: 'gkv',
       kvBase: 14.6,
-      kvZusatz: 2.5,
+      kvZusatz: 2.9,
       pkvPremium: 0,
       ppvPremium: 0,
       companyCar: {
@@ -51,6 +53,12 @@ describe('maaş form state', () => {
         commuteDays: 15,
       },
     });
+  });
+
+  it('creates the default form for the requested year', () => {
+    expect(createInitialMaasForm(2026).year).toBe(2026);
+    expect(createInitialMaasForm(2026).kvZusatz).toBe(2.9);
+    expect(toSalaryInput(createInitialMaasForm(2026)).year).toBe(2026);
   });
 
   it('passes children under 25 as childrenUnder25Count', () => {
@@ -84,6 +92,21 @@ describe('MaasResults', () => {
     expect($('[data-pw="maas-deductions-yearly"]')).toHaveLength(1);
   });
 
+  it('shows the calculation year, the provisional note and the source line', () => {
+    const text = $('body').text();
+    expect(text).toContain('Hesaplama yılı: 2027');
+    expect(text).toContain('Son kontrol: Aralık 2026');
+    expect($('[role="note"]').text()).toContain('2027 gelir vergisi değerleri resmî olarak yayımlandığında güncellenecek');
+    expect($('[data-pw="tool-data-review"] a[href^="https://www.bmf-steuerrechner.de"]')).toHaveLength(1);
+  });
+
+  it('omits the provisional note for 2026', () => {
+    const result2026 = calculateSalary(toSalaryInput(createInitialMaasForm(2026)));
+    const $2026 = load(renderToStaticMarkup(createElement(MaasResults, { result: result2026 })));
+    expect($2026('body').text()).toContain('Hesaplama yılı: 2026');
+    expect($2026('[role="note"]')).toHaveLength(0);
+  });
+
   it('keeps the breakdown toggles as collapsed buttons', () => {
     const toggle = $('button').filter((_, el) => $(el).text() === 'Aylık Kesintiler');
     expect(toggle.attr('aria-expanded')).toBe('false');
@@ -115,6 +138,26 @@ describe('stepstone comparison', () => {
     expect(out.result?.grossYearly).toBe(54000);
     expect(out.result?.rows).toHaveLength(10);
     expect(out.result?.picks.Eyalet).toBe('Berlin');
+  });
+
+  it('labels the data year and shows the source line under the results', () => {
+    const out = buildResult({
+      grossMonthly: '4500',
+      state: 'BE',
+      jobGroup: getSortedJobGroups()[0],
+      experience: EXPERIENCE_OPTIONS[0].value,
+      city: getSortedCities()[0],
+      companySize: COMPANY_SIZE_OPTIONS[0].value,
+      education: 'yes',
+      responsibility: 'no',
+      gender: 'f',
+    });
+    const $ = load(renderToStaticMarkup(createElement(StepstoneResults, { result: out.result! })));
+    expect($('[data-pw="stepstone-result"]').text()).toContain('Kaynak: StepStone Gehaltsreport 2026 verileri');
+    const review = $('[data-pw="tool-data-review"]').text();
+    expect(review).toContain('2027 raporu henüz yayımlanmadı');
+    expect(review).toContain('Son kontrol: Aralık 2026');
+    expect($('a[href="https://www.stepstone.de/gehaltsreport/"]').length).toBe(1);
   });
 });
 

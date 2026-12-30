@@ -1,37 +1,76 @@
 import { ToolHero } from '@/components/tools/ToolHero';
 import { ToolInfoBand } from '@/components/tools/ToolInfoBand';
-import { DE_HOLIDAY_TIPS, GERMAN_STATES } from '@/constants/holidays/de-2026';
+import {
+  DE_HOLIDAYS_BY_YEAR,
+  DE_HOLIDAY_REVIEW,
+  DE_TIPS_BY_YEAR,
+  HOLIDAY_YEARS,
+  type HolidayYear,
+} from '@/constants/holidays';
+import { GERMAN_STATES } from '@/constants/holidays/de-2026';
 import { GermanHolidayTool } from './german-holiday-tool';
-import { HolidayReference } from './holiday-reference';
+import { HolidayReference, type HolidayReferenceItem } from './holiday-reference';
 
 const HOW_IT_WORKS = [
   'Eyalete göre farklı tatil günleri otomatik hesaplanır.',
   'Hafta sonları (Cumartesi, Pazar) otomatik düşülür.',
-  'Resmî tatiller eyalete göre değişir.',
+  `Takvimde ${HOLIDAY_YEARS.join(' ve ')} resmî tatilleri bulunur; aralık yılbaşını aşabilir.`,
 ];
 
 const WHY_TEXT =
   "Almanya'da çalışıyorsan izin planlamak biraz hesap işi gerektirir; üstelik her eyaletin kendine özgü resmi tatil listesi var. Bavyera'da tatil olan bir günün Berlin'de iş günü sayılması gibi durumlar sürpriz yaratabilir. Bu araç, seçtiğin eyaleti ve tarih aralığını baz alarak kaç resmi tatilin haftaiçine denk geldiğini, gerçekte kaç günlük izin harcaman gerektiğini ve hafta sonu/iş günü dağılımını otomatik hesaplar. Yıllık izni optimize etmek ve uzun tatil köprüleri bulmak için pratik bir yardımcı.";
 
-const HERO_STATS = [
-  { value: String(GERMAN_STATES.length), label: 'eyalet' },
-  { value: String(DE_HOLIDAY_TIPS.length), label: 'tatil tüyosu' },
-  { value: 'Ücretsiz', label: 'kayıt gerekmez' },
-];
+const HOLIDAYS_NOTE =
+  'Altında eyalet kısaltması olan günler yalnızca o eyaletlerde, diğerleri tüm Almanya’da resmî tatildir.';
 
-/** Germany holiday planner page body: hero, calculator, tips, info band. */
-export function GermanHolidayCalculator() {
+/** Page title for a year; shared with the page metadata. */
+export function germanHolidayTitle(year: HolidayYear): string {
+  return `Almanya ${year} Tatil Planlayıcı`;
+}
+
+/** Hero intro and meta description for a year. */
+export function germanHolidayIntro(year: HolidayYear): string {
+  return `Almanya ${year}: Bundesland ve tarih aralığı seç – sistem toplam tatil, gerekli izin günleri, hafta sonları ve resmi tatilleri hesaplasın.`;
+}
+
+function referenceItems(year: HolidayYear): HolidayReferenceItem[] {
+  return DE_HOLIDAYS_BY_YEAR[year].map((holiday) => ({
+    date: holiday.date,
+    name: holiday.name,
+    weight: 1,
+    detail: holiday.states === 'ALL' ? undefined : holiday.states.join(', '),
+  }));
+}
+
+interface GermanHolidayCalculatorProps {
+  year: HolidayYear;
+}
+
+/** Germany holiday planner page body: hero, calculator, holiday list, tips, info band. */
+export function GermanHolidayCalculator({ year }: GermanHolidayCalculatorProps) {
+  const tips = DE_TIPS_BY_YEAR[year];
+
   return (
     <>
       <ToolHero
-        title="Almanya 2026 Tatil Planlayıcı"
-        intro="Almanya 2026: Bundesland ve tarih aralığı seç – sistem toplam tatil, gerekli izin günleri, hafta sonları ve resmi tatilleri hesaplasın."
-        stats={HERO_STATS}
+        title={germanHolidayTitle(year)}
+        intro={germanHolidayIntro(year)}
+        stats={[
+          { value: String(GERMAN_STATES.length), label: 'eyalet' },
+          { value: String(tips.length), label: 'tatil tüyosu' },
+          { value: 'Ücretsiz', label: 'kayıt gerekmez' },
+        ]}
         howItWorksTitle="Nasıl Çalışır?"
         howItWorks={HOW_IT_WORKS}
       />
-      <GermanHolidayTool />
-      <HolidayReference tips={DE_HOLIDAY_TIPS} />
+      <GermanHolidayTool year={year} />
+      <HolidayReference
+        year={year}
+        holidays={referenceItems(year)}
+        holidaysNote={HOLIDAYS_NOTE}
+        tips={tips}
+        review={DE_HOLIDAY_REVIEW[year]}
+      />
       <ToolInfoBand why={WHY_TEXT} />
     </>
   );

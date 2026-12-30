@@ -1,7 +1,8 @@
 import { Minus, TrendingDown, TrendingUp } from 'lucide-react';
 import { MetricCell, MetricGrid } from '@/components/calc/MetricGrid';
+import { ToolDataReview } from '@/components/tools/ToolDataReview';
 import { Card } from '@/components/ui/Card';
-import { STEPSTONE_2026 } from '@/lib/salary/stepstone-data';
+import { STEPSTONE_2026, STEPSTONE_DATA_LABEL, STEPSTONE_REVIEW } from '@/lib/salary/stepstone-data';
 import { cn } from '@/lib/utils/cn';
 import type { CompareRow, StepstoneResult } from './stepstone-compare';
 
@@ -37,7 +38,7 @@ export function StepstoneResults({ result }: { result: StepstoneResult }) {
           <MetricCell
             label="Senin yıllık brütün"
             value={EUR.format(result.grossYearly)}
-            hint="Kaynak: Stepstone Gehaltsreport 2026"
+            hint={`Kaynak: ${STEPSTONE_DATA_LABEL}`}
             tone="green"
             valueTestId="stepstone-gross-yearly"
           />
@@ -74,6 +75,11 @@ export function StepstoneResults({ result }: { result: StepstoneResult }) {
             </li>
           ))}
         </ul>
+        <ToolDataReview
+          review={STEPSTONE_REVIEW}
+          lead={`${STEPSTONE_DATA_LABEL} (2027 raporu henüz yayımlanmadı)`}
+          className="mt-5"
+        />
       </Card>
     </>
   );

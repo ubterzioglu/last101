@@ -1,6 +1,10 @@
 /**
  * Türkiye 2026 Resmî Tatilleri
- * Source: .0old/tatiltr/app.js
+ *
+ * Kaynak: Diyanet İşleri Başkanlığı, "2026 Yılı Resmi Tatil Günleri",
+ * https://vakithesaplama.diyanet.gov.tr/icerik.php?icerik=158 (kontrol: 2026-12-30).
+ * Arefe ve 28 Ekim 13.00'ten itibaren yarım gün: 2429 sayılı Kanun,
+ * https://vakithesaplama.diyanet.gov.tr/2429_kanun.php
  */
 
 export interface Holiday {
@@ -15,7 +19,7 @@ export const TR_2026_HOLIDAYS: Holiday[] = [
   { date: '2026-01-01', name: 'Yılbaşı', weight: 1, type: 'national' },
 
   // Ramazan Bayramı
-  { date: '2026-03-19', name: 'Ramazan Bayramı Arifesi', weight: 0.5, type: 'religious' },
+  { date: '2026-03-19', name: 'Ramazan Bayramı Arefesi', weight: 0.5, type: 'religious' },
   { date: '2026-03-20', name: 'Ramazan Bayramı (1. Gün)', weight: 1, type: 'religious' },
   { date: '2026-03-21', name: 'Ramazan Bayramı (2. Gün)', weight: 1, type: 'religious' },
   { date: '2026-03-22', name: 'Ramazan Bayramı (3. Gün)', weight: 1, type: 'religious' },
@@ -26,7 +30,7 @@ export const TR_2026_HOLIDAYS: Holiday[] = [
   { date: '2026-05-19', name: 'Atatürk\'ü Anma, Gençlik ve Spor Bayramı', weight: 1, type: 'national' },
 
   // Kurban Bayramı
-  { date: '2026-05-26', name: 'Kurban Bayramı Arifesi', weight: 0.5, type: 'religious' },
+  { date: '2026-05-26', name: 'Kurban Bayramı Arefesi', weight: 0.5, type: 'religious' },
   { date: '2026-05-27', name: 'Kurban Bayramı (1. Gün)', weight: 1, type: 'religious' },
   { date: '2026-05-28', name: 'Kurban Bayramı (2. Gün)', weight: 1, type: 'religious' },
   { date: '2026-05-29', name: 'Kurban Bayramı (3. Gün)', weight: 1, type: 'religious' },
@@ -37,7 +41,7 @@ export const TR_2026_HOLIDAYS: Holiday[] = [
   { date: '2026-08-30', name: 'Zafer Bayramı', weight: 1, type: 'national' },
 
   // Cumhuriyet Bayramı
-  { date: '2026-10-28', name: 'Cumhuriyet Bayramı Arifesi', weight: 0.5, type: 'national' },
+  { date: '2026-10-28', name: 'Cumhuriyet Bayramı Arefesi', weight: 0.5, type: 'national' },
   { date: '2026-10-29', name: 'Cumhuriyet Bayramı', weight: 1, type: 'national' },
 ];
 
@@ -65,9 +69,9 @@ export const TR_HOLIDAY_TIPS = [
   },
   {
     title: 'Ramazan Bayramı Uzatması',
-    description: 'Ramazan Bayramı 19–22 Mart aralığında; 16–18 Mart (Pazartesi–Çarşamba) izin alırsan 15–22 Mart arasında 9 güne kadar tatil yapabilirsin.',
-    dates: ['2026-03-15', '2026-03-22'],
-    efficiency: '9 gün tatil / 3 gün izin'
+    description: 'Arefe 19 Mart Perşembe (yarım gün), bayram 20–22 Mart. 16–18 Mart (Pazartesi–Çarşamba) ve 19 Mart sabahı izin alırsan 14–22 Mart arasında 9 günlük tatil yaparsın.',
+    dates: ['2026-03-14', '2026-03-22'],
+    efficiency: '9 gün tatil / 3,5 gün izin'
   },
   {
     title: '23 Nisan Kaçamağı',
@@ -89,9 +93,9 @@ export const TR_HOLIDAY_TIPS = [
   },
   {
     title: 'Kurban Bayramı Uzatması',
-    description: 'Kurban Bayramı 26–30 Mayıs döneminde; 25 Mayıs ve 1 Haziran Pazartesi izin alarak 9–10 gün tatil planlayabilirsin.',
-    dates: ['2026-05-25', '2026-06-01'],
-    efficiency: '10 gün tatil / 2 gün izin'
+    description: 'Arefe 26 Mayıs Salı (yarım gün), bayram 27–30 Mayıs. 25 Mayıs Pazartesi ve 26 Mayıs sabahı izin alırsan 23–31 Mayıs arasında 9 günlük tatil yaparsın.',
+    dates: ['2026-05-23', '2026-05-31'],
+    efficiency: '9 gün tatil / 1,5 gün izin'
   },
   {
     title: '15 Temmuz Kaçamağı',

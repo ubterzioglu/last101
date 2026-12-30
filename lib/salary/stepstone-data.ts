@@ -1,5 +1,17 @@
-// Stepstone Gehaltsreport 2026 Verileri
-// Source: Stepstone Gehaltsreport 2026 (PDF)
+// StepStone Gehaltsreport 2026 verileri (Ocak 2026'da yayımlanan rapor; median 53.900 €, ortalama 59.100 €).
+// Kaynak: StepStone Gehaltsreport 2026 (PDF), https://www.stepstone.de/gehaltsreport/
+// Kontrol: 2026-12-30. Gehaltsreport 2027 henüz yayımlanmadı; rapor çıktığında bu dosya güncellenmeli.
+
+import type { DataReview } from '@/lib/data-review';
+
+/** Source line under the comparison results. */
+export const STEPSTONE_REVIEW: DataReview = {
+  reviewedAt: '2026-12-30',
+  sources: [{ label: 'StepStone Gehaltsreport', url: 'https://www.stepstone.de/gehaltsreport/' }],
+};
+
+/** Visible dataset label (no 2027 report yet). */
+export const STEPSTONE_DATA_LABEL = 'StepStone Gehaltsreport 2026 verileri';
 
 export const STEPSTONE_2026 = {
   overall: { median: 53900, mean: 59100 },
