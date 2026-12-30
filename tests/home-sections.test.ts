@@ -365,7 +365,7 @@ describe('HomePage', () => {
     expect(text).toContain('maaş hesaplama sayfaları birlikte kullanıldığında');
     expect($('ol li')).toHaveLength(6);
     expect($('table tbody tr')).toHaveLength(6);
-    expect($('table tbody tr').last().find('td').last().text()).toBe('€879 – €1.590');
+    expect($('table tbody tr').last().find('td').last().text()).toBe('€927 – €1.777');
     expect($('table tbody tr').last().find('td').last().hasClass('text-brand-700')).toBe(true);
     expect($('a[href="https://www.destatis.de"]')).toHaveLength(1);
     expect(text).toContain("Almanya'da networking çoğu zaman doğru çevreye görünür olmakla başlar.");

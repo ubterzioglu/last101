@@ -6,15 +6,43 @@ interface CostRow {
   value: string;
 }
 
+// Monthly figures checked 2026-12-30 (sources in the section text):
+// - WG room: WG-Gesucht / Moses Mendelssohn Institut, Wintersemester 2026/27: national average ~510 €
+//   (warm), median Berlin 650 €, Hamburg 650 €, München 850 €.
+//   https://www.wg-gesucht.de/presse/studentische-wohnkosten/wintersemester-2026-2027-wg-zimmer-mieten
+// - Health: employee share of statutory KV + PV in 2027 = (14,6 % + 2,9 % avg. Zusatzbeitrag) / 2
+//   + 1,8 % PV + 0,9 % childless surcharge = 11,45 % of 2.000–4.000 € gross (= lib/salary 2027 values).
+//   https://www.bundesgesundheitsministerium.de/presse/pressemitteilungen/zusatzbeitragssatz-gkv-2027-festgelegt.html
+// - Deutschlandticket: 63 € in 2026, 66,80 € from 1 January 2027 (Verkehrsministerkonferenz,
+//   StMB Bayern press release 30.09.2026).
+//   https://www.stmb.bayern.de/med/pressemitteilungen/pressearchiv/2026/115/index.php
+// - Food and internet: unchanged estimates (Destatis household budget survey as orientation).
 const COST_ROWS: CostRow[] = [
-  { label: 'Kira (tek kişi, WG)', value: '€400 – €700' },
-  { label: 'Sağlık sigortası', value: '€200 – €400' },
+  { label: 'Kira (tek kişi, WG odası)', value: '€400 – €850' },
+  { label: 'Sağlık sigortası (çalışan payı)', value: '€230 – €460' },
   { label: 'Yemek & market', value: '€200 – €350' },
-  { label: 'Ulaşım (aylık bilet, Deutschlandticket)', value: '€49 – €90' },
+  { label: 'Ulaşım (Deutschlandticket)', value: '€66,80' },
   { label: 'İnternet & telefon', value: '€30 – €50' },
 ];
 
-const COST_TOTAL: CostRow = { label: 'Toplam (tahmini)', value: '€879 – €1.590' };
+// 400 + 230 + 200 + 66,80 + 30 = 926,80 and 850 + 460 + 350 + 66,80 + 50 = 1.776,80 (rounded).
+const COST_TOTAL: CostRow = { label: 'Toplam (tahmini)', value: '€927 – €1.777' };
+
+const SOURCES = [
+  { label: 'Destatis', href: 'https://www.destatis.de' },
+  {
+    label: 'WG-Gesucht (kış dönemi 2026/27)',
+    href: 'https://www.wg-gesucht.de/presse/studentische-wohnkosten/wintersemester-2026-2027-wg-zimmer-mieten',
+  },
+  {
+    label: 'Deutschlandticket 2027',
+    href: 'https://www.stmb.bayern.de/med/pressemitteilungen/pressearchiv/2026/115/index.php',
+  },
+  {
+    label: 'Federal Sağlık Bakanlığı (ek prim 2027)',
+    href: 'https://www.bundesgesundheitsministerium.de/presse/pressemitteilungen/zusatzbeitragssatz-gkv-2027-festgelegt.html',
+  },
+];
 
 // brand-800 (not 700): these links sit on the band surface, where brand-700 is 4.26:1.
 const SOURCE_LINK_CLASS = 'text-brand-800 underline underline-offset-4 transition-colors hover:text-ink';
@@ -29,21 +57,18 @@ export function HomeCostSection() {
           title="Almanya'da Yaşam Maliyeti Ne Kadar?"
           description={
             <>
-              2026 yılı itibarıyla Almanya&apos;da tek kişi için tahmini aylık temel gider kalemleri aşağıdadır.
-              Şehir ve yaşam tarzına göre değişiklik gösterir; örneğin Berlin&apos;de kira €450–€750, Münih&apos;te €600–€900, Hamburg&apos;da ise €500–€800 arasındadır.
-              Kaynak:{' '}
-              <a href="https://www.destatis.de" target="_blank" rel="noopener noreferrer" className={SOURCE_LINK_CLASS}>
-                Destatis
-              </a>
-              ,{' '}
-              <a
-                href="https://www.numbeo.com/cost-of-living/country_result.jsp?country=Germany"
-                target="_blank"
-                rel="noopener noreferrer"
-                className={SOURCE_LINK_CLASS}
-              >
-                Numbeo
-              </a>
+              2027 yılı itibarıyla Almanya&apos;da tek kişi için tahmini aylık temel gider kalemleri aşağıdadır.
+              Şehir ve yaşam tarzına göre değişir: bir WG odasının ortalama kirası yaklaşık €510; Berlin ve Hamburg&apos;da
+              €650, Münih&apos;te €850 civarındadır. Sağlık sigortası satırı, 2.000 – 4.000 € brüt maaş alan çocuksuz bir
+              çalışanın yasal sağlık ve bakım sigortası payıdır (%11,45). Son kontrol: Aralık 2026. Kaynaklar:{' '}
+              {SOURCES.map((source, index) => (
+                <span key={source.href}>
+                  {index > 0 && ', '}
+                  <a href={source.href} target="_blank" rel="noopener noreferrer" className={SOURCE_LINK_CLASS}>
+                    {source.label}
+                  </a>
+                </span>
+              ))}
               .
             </>
           }
