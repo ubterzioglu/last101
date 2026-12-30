@@ -187,7 +187,7 @@ export function buildAiSummary(options: MachineReadableOptions = {}) {
     language: 'tr',
     description: SUMMARY,
     audience: "Almanya'da yaşayan veya Almanya'ya taşınmayı planlayan Türkçe konuşan kişiler",
-    location: CONTACT_INFO.address,
+    location: 'Almanya',
     contact: CONTACT_INFO.email,
     topics: ['Anmeldung ve bürokrasi', 'vize ve oturum izni', 'maaş ve vergi', 'banka ve sigorta', 'iş arama', 'vatandaşlık'],
     tool_count: TOOL_REGISTRY.length,
