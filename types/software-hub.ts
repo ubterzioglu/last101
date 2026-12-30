@@ -6,23 +6,6 @@
  * assertions on `response.json()` and only list the fields the component reads.
  */
 
-/** Row of the `devuser` table (`/api/devuser-admin-list`, `select('*')`). */
-export interface SoftwareHubDevUser {
-  id: string;
-  ad_soyad?: string | null;
-  rol?: string | null;
-  created_at?: string | null;
-  approval_status?: string | null;
-  onay_durumu?: string | null;
-  admin_onayli?: boolean | null;
-  linkedin_url?: string | null;
-  linkedin?: string | null;
-  whatsapp_tel?: string | null;
-  whatsapp?: string | null;
-  telefon?: string | null;
-  phone?: string | null;
-}
-
 /**
  * Participant row shared by the tavla / typing / vct / promote / cvopt tables
  * (`/api/participant-admin-list`). Fields that only exist on some categories
@@ -56,12 +39,6 @@ export interface SoftwareHubParticipantCategoryData {
 
 export type SoftwareHubParticipantCategory = 'tavla' | 'typing' | 'vct' | 'promote' | 'cvopt';
 
-/** Response of `/api/participant-admin-list?category=all`. */
-export interface SoftwareHubParticipantListAllPayload {
-  data?: Partial<Record<SoftwareHubParticipantCategory, SoftwareHubParticipantCategoryData>>;
-  error?: string;
-}
-
 /** Response of `/api/participant-admin-list?category=<one category>`. */
 export interface SoftwareHubParticipantListPayload {
   data?: SoftwareHubParticipantCategoryData;
@@ -83,29 +60,6 @@ export interface SoftwareHubDiscussionListPayload {
   error?: string;
 }
 
-/** Item of `/api/news-admin-list` (legacy-mapped admin post). */
-export interface SoftwareHubNewsRow {
-  id: string;
-  title?: string | null;
-  summary?: string | null;
-  status?: string;
-  category?: string;
-  published_at?: string | null;
-  created_at?: string | null;
-}
-
-export interface SoftwareHubNewsStats {
-  total: number;
-  draft: number;
-  published: number;
-}
-
-export interface SoftwareHubNewsListPayload {
-  items?: SoftwareHubNewsRow[];
-  stats?: SoftwareHubNewsStats;
-  error?: string;
-}
-
 /** Item of `/api/meeting-attendance-admin-list`. */
 export interface SoftwareHubMeetingParticipant {
   id?: string;
@@ -124,10 +78,5 @@ export interface SoftwareHubMeetingListPayload {
   items?: SoftwareHubMeetingParticipant[];
   date_stats?: SoftwareHubMeetingDateStat[];
   stats?: { total?: number };
-  error?: string;
-}
-
-/** Generic `{ error }` body returned by the admin list/action APIs on failure. */
-export interface SoftwareHubApiErrorPayload {
   error?: string;
 }

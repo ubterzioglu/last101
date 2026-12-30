@@ -4,7 +4,7 @@ import { enforceRateLimit, PUBLIC_WRITE_LIMITS } from '@/lib/security/rate-limit
 
 // Herkese açık rapor formu sunucuda service role ile yazar; hız sınırı burada uygulanır.
 // Anon rolün tabloya doğrudan insert izni deploy sonrası kapatılır
-// (supabase/migrations/20261230113000_post_deploy_close_broken_link_anon_insert.sql).
+// (supabase/migrations/20261230113000_post_deploy_close_public_table_writes.sql).
 
 const MAX_AGENCY_ID_LENGTH = 100;
 const MAX_AGENCY_NAME_LENGTH = 200;
