@@ -18,7 +18,9 @@ Uygulama `http://localhost:3000` adresinde açılır. `.env.local` içindeki Sup
 | --- | --- |
 | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Tarayıcı ve oturum kullanan Supabase akışları |
 | `SUPABASE_SERVICE_ROLE_KEY` | Yönetici API'leri ve sunucu işleri |
-| `ADMIN_PANEL_PASSWORD` | Parola ile yönetici erişimi |
+| `ADMIN_PANEL_PASSWORD` | Parola ile yönetici erişimi (giriş imzalı `a101_admin` çerezi açar) |
+| `ADMIN_SESSION_SECRET`, `FOUNDER_VOTE_SECRET` | İsteğe bağlı imza anahtarları; boşsa servis anahtarından türetilir |
+| `IP_HASH_SALT` | Hız sınırı ve kayıtlarda IP'lerin tek yönlü özeti |
 | `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_SITE_NAME` | Kanonik site adresi ve adı |
 | `NEWS_PIPELINE_SECRET`, `GEMINI_API_KEY`, `THENEWSAPI_TOKEN` | Haber hattı etkinleştirildiğinde gereken servis değerleri |
 
