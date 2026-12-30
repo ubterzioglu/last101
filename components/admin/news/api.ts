@@ -1,25 +1,20 @@
 'use client';
 
-import { getAdminHeaders } from '@/lib/admin/clientAuth';
+import { adminFetch } from '@/lib/admin/adminFetch';
 
-export async function adminJsonFetch<T>(input: RequestInfo | URL, init: RequestInit = {}): Promise<T> {
-  const headers = new Headers(init.headers || {});
-  const adminHeaders = getAdminHeaders();
-  Object.entries(adminHeaders).forEach(([key, value]) => headers.set(key, value));
-  if (!headers.has('Accept')) headers.set('Accept', 'application/json');
-
-  const response = await fetch(input, {
-    ...init,
-    headers,
-    cache: 'no-store',
-  });
-
-  const payload = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    throw new Error(payload?.error || `Request failed (${response.status})`);
+/** JSON request for the news admin APIs; errors are `AdminFetchError` with a Turkish message. */
+export async function adminJsonFetch<T>(input: string, init: Omit<RequestInit, 'body'> & { body?: unknown } = {}): Promise<T> {
+  const { body, ...rest } = init;
+  // Callers used to pass JSON.stringify(...) strings; parse them back so adminFetch sets the header.
+  let payload = body;
+  if (typeof body === 'string') {
+    try {
+      payload = JSON.parse(body);
+    } catch {
+      payload = body;
+    }
   }
-
-  return payload as T;
+  return adminFetch<T>(input, { ...rest, body: payload });
 }
 
 export function toDateTimeLocalValue(value: string | null | undefined): string {
