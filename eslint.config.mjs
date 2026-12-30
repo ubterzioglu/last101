@@ -18,6 +18,8 @@ export default defineConfig([
       'out/**',
       'node_modules/**',
       'next-env.d.ts',
+      // Claude Code ve diğer araçların yerel worktree'leri (repo içinde ama Git'e girmez).
+      '.claude/**',
       // Test/CI artifact'leri — derlenmiş bundle'lar lint'lenmemeli.
       'playwright-report/**',
       'test-results/**',

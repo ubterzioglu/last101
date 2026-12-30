@@ -87,3 +87,4 @@ supabase/.temp/
 # machine-local agent tooling state (plans, lockfiles, local permissions)
 .kilo/
 .claude/settings.local.json
+.claude/worktrees/

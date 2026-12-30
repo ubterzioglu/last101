@@ -57,6 +57,7 @@
   ],
   "exclude": [
     "node_modules",
+    ".claude",
     "supabase",
     ".next",
     "tests",

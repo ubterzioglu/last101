@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { tryCreateServiceClient } from '@/lib/supabase/admin';
+import { publicErrorResponse } from '@/lib/api/public-error';
+import { enforceRateLimit, PUBLIC_WRITE_LIMITS } from '@/lib/security/rate-limit';
 
 function sanitizeString(value: unknown, maxLength = 500): string | null {
   if (typeof value !== 'string') return null;
@@ -74,6 +76,9 @@ export async function OPTIONS() {
 }
 
 export async function POST(request: NextRequest) {
+  const limited = await enforceRateLimit(request.headers, PUBLIC_WRITE_LIMITS.devuserRegister);
+  if (limited) return limited;
+
   const service = tryCreateServiceClient();
   if (!service) {
     return NextResponse.json({ error: 'Service not configured' }, { status: 503 });
@@ -149,7 +154,14 @@ export async function POST(request: NextRequest) {
       .single();
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      // 23505: user_id / login_email tekil index'i; bu hesapla zaten bir profil var.
+      if (error.code === '23505') {
+        return NextResponse.json(
+          { error: 'Bu hesapla zaten bir profil oluşturulmuş. Profilini düzenleme sayfasından güncelleyebilirsin.' },
+          { status: 409 }
+        );
+      }
+      return publicErrorResponse('devuser-register insert', error, { message: 'Kayıt oluşturulamadı.' });
     }
 
     return NextResponse.json({

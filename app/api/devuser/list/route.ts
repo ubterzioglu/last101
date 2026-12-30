@@ -1,12 +1,17 @@
 // DevUser List API - Onaylı kullanıcıları listeler
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import { publicErrorResponse } from '@/lib/api/public-error';
 
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, Authorization',
-};
+// Yalnızca kendi sitemizden çağrılır; başka origin'lere CORS izni verilmez.
+const DEFAULT_LIMIT = 200;
+const MAX_LIMIT = 1000;
+
+function parseLimit(raw: string | null): number {
+  const parsed = Number.parseInt(raw ?? '', 10);
+  if (!Number.isFinite(parsed) || parsed <= 0) return DEFAULT_LIMIT;
+  return Math.min(parsed, MAX_LIMIT);
+}
 
 const PUBLIC_SELECT = [
   'id', 'ad_soyad', 'sehir', 'rol', 'deneyim_seviye', 'aktif_kod',
@@ -52,14 +57,14 @@ function keywordMatch(user: DevUserRow, keyword: string): boolean {
 }
 
 export async function OPTIONS() {
-  return NextResponse.json({}, { headers: corsHeaders });
+  return new NextResponse(null, { status: 204 });
 }
 
 export async function GET(request: NextRequest) {
   try {
     const supabase = await createClient();
     const { searchParams } = new URL(request.url);
-    const limit = Math.min(parseInt(searchParams.get('limit') || '200'), 1000);
+    const limit = parseLimit(searchParams.get('limit'));
     const keyword = searchParams.get('q')?.trim().toLowerCase() || '';
     
     // devuser_public view'ı aratilabilir + approved filtresini ve WhatsApp'ın iletişim iznine bağlı
@@ -73,14 +78,14 @@ export async function GET(request: NextRequest) {
       .overrideTypes<DevUserRow[], { merge: false }>();
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500, headers: corsHeaders });
+      return publicErrorResponse('devuser/list', error, { message: 'Üye listesi yüklenemedi.' });
     }
     
     const sanitized = sanitizeUserRows(rows || []);
     const filtered = keyword ? sanitized.filter((row) => keywordMatch(row, keyword)) : sanitized;
     
-    return NextResponse.json({ data: filtered }, { headers: corsHeaders });
+    return NextResponse.json({ data: filtered });
   } catch (error) {
-    return NextResponse.json({ error: 'Server error' }, { status: 500, headers: corsHeaders });
+    return publicErrorResponse('devuser/list', error, { message: 'Üye listesi yüklenemedi.' });
   }
 }

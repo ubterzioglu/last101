@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { tryCreateServiceClient } from '@/lib/supabase/admin';
+import { hashedClientIp } from '@/lib/security/client-ip';
+import { enforceRateLimit, PUBLIC_WRITE_LIMITS } from '@/lib/security/rate-limit';
 
 const MARKER = '[DEVUSER_DIS_V1]';
 const MAX_NAME_LENGTH = 80;
@@ -41,6 +43,9 @@ export async function OPTIONS() {
 }
 
 export async function POST(request: NextRequest) {
+  const limited = await enforceRateLimit(request.headers, PUBLIC_WRITE_LIMITS.discussionSubmit);
+  if (limited) return limited;
+
   const supabase = tryCreateServiceClient();
   if (!supabase) {
     return NextResponse.json({ error: 'Service not configured' }, { status: 503 });
@@ -73,8 +78,8 @@ export async function POST(request: NextRequest) {
   }
 
   const message = buildMessage(topic, fullName, anonymous);
-  const forwarded = request.headers.get('x-forwarded-for')?.split(',')[0].trim() ?? '';
-  const ipHash = forwarded ? Buffer.from(forwarded).toString('base64').slice(0, 16) : null;
+  // Anahtarlı tek yönlü özet (IP_HASH_SALT); eskiden IP'nin geri çevrilebilir base64'ü saklanıyordu.
+  const ipHash = hashedClientIp(request.headers);
   const userAgent = (request.headers.get('user-agent') ?? '').slice(0, 255);
 
   try {
@@ -86,12 +91,12 @@ export async function POST(request: NextRequest) {
 
     if (error) {
       console.error('devuser-dis-submit insert failed:', error);
-      return NextResponse.json({ error: 'Failed to save topic' }, { status: 500 });
+      return NextResponse.json({ error: 'Konu kaydedilemedi. Lütfen tekrar dene.' }, { status: 500 });
     }
 
     return NextResponse.json({ ok: true, id: data?.id ?? null });
   } catch (err) {
     console.error('devuser-dis-submit failed:', err);
-    return NextResponse.json({ error: 'Submit failed' }, { status: 500 });
+    return NextResponse.json({ error: 'Gönderim başarısız oldu. Lütfen tekrar dene.' }, { status: 500 });
   }
 }
