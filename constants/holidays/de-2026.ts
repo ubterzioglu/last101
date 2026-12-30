@@ -1,6 +1,11 @@
 /**
  * Almanya 2026 Resmî Tatilleri (Bundesländer'e göre)
- * Source: .0old/tatilde/app.js
+ *
+ * Kaynak: ADAC, "Feiertage und Brückentage 2026" (Bundesland'a göre liste),
+ * https://www.adac.de/news/reise-feiertage-brueckentage-2026/ (kontrol: 2026-12-30).
+ * Eyaletin yalnızca bir kısmında geçerli günler (Bayern'de Mariä Himmelfahrt,
+ * Augsburg'da Friedensfest, Sachsen/Thüringen'in bazı belediyelerinde Fronleichnam)
+ * listeye alınmadı.
  */
 
 export interface GermanHoliday {
@@ -14,10 +19,10 @@ export interface GermanHoliday {
 export const DE_2026_NATIONAL: GermanHoliday[] = [
   { date: '2026-01-01', name: 'Yılbaşı', states: 'ALL', type: 'national' },
   { date: '2026-04-03', name: 'Kutsal Cuma', states: 'ALL', type: 'religious' },
-  { date: '2026-04-06', name: 'Pazartesi (Paskalya)', states: 'ALL', type: 'religious' },
+  { date: '2026-04-06', name: 'Paskalya Pazartesi', states: 'ALL', type: 'religious' },
   { date: '2026-05-01', name: 'İşçi Bayramı', states: 'ALL', type: 'national' },
   { date: '2026-05-14', name: 'Hz. İsa\'nın Göğe Yükselişi', states: 'ALL', type: 'religious' },
-  { date: '2026-05-25', name: 'Pazartesi (Pentekost)', states: 'ALL', type: 'religious' },
+  { date: '2026-05-25', name: 'Pentekost Pazartesi', states: 'ALL', type: 'religious' },
   { date: '2026-10-03', name: 'Almanya Birlik Günü', states: 'ALL', type: 'national' },
   { date: '2026-12-25', name: 'Noel (1. Gün)', states: 'ALL', type: 'religious' },
   { date: '2026-12-26', name: 'Noel (2. Gün)', states: 'ALL', type: 'religious' },
@@ -29,7 +34,7 @@ export const DE_2026_STATE: GermanHoliday[] = [
   { date: '2026-03-08', name: 'Kadınlar Günü', states: ['BE', 'MV'], type: 'national' },
   { date: '2026-04-05', name: 'Paskalya Pazar', states: ['BB'], type: 'religious' },
   { date: '2026-05-24', name: 'Pentekost Pazar', states: ['BB'], type: 'religious' },
-  { date: '2026-06-04', name: 'Kutsal Cemaziyelevvel', states: ['BW', 'BY', 'HE', 'NW', 'RP', 'SL'], type: 'religious' },
+  { date: '2026-06-04', name: 'Fronleichnam (Kutsal Beden Bayramı)', states: ['BW', 'BY', 'HE', 'NW', 'RP', 'SL'], type: 'religious' },
   { date: '2026-08-15', name: 'Meryem\'in Göğe Yükselişi', states: ['SL'], type: 'religious' },
   { date: '2026-09-20', name: 'Dünya Çocuk Günü', states: ['TH'], type: 'national' },
   { date: '2026-10-31', name: 'Reform Günü', states: ['BB', 'HB', 'HH', 'MV', 'NI', 'SH', 'SN', 'ST', 'TH'], type: 'religious' },
@@ -101,7 +106,7 @@ export const DE_HOLIDAY_TIPS = [
   },
   {
     title: '1 Mayıs Hafta Sonu',
-    description: '1 Mayıs 2026 Cuma - otomatik olarak 3 günlük hafta sonu!',
+    description: '1 Mayıs 2026 Cuma; Cumartesi ve Pazar ile birlikte izinsiz 3 günlük hafta sonu.',
     dates: ['2026-05-01'],
     efficiency: '3 gün / 0 gün izin'
   },
@@ -119,7 +124,7 @@ export const DE_HOLIDAY_TIPS = [
   },
   {
     title: 'Almanya Birlik Günü',
-    description: '3 Ekim 2026 Cumartesi - maalesef köprü günü imkanı yok.',
+    description: '3 Ekim 2026 Cumartesi; hafta sonuna denk geldiği için köprü günü imkânı yok.',
     dates: ['2026-10-03'],
     efficiency: 'Hafta sonu'
   },

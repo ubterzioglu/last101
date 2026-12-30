@@ -5,6 +5,7 @@
 // latest verified year's values and the dataset is flagged `provisional: true`.
 
 import type { DataReview, DataSource } from '@/lib/data-review';
+import { berlinYear as berlinYearShared, defaultDatasetYear } from '@/lib/data-review';
 
 export type { DataSource };
 
@@ -254,17 +255,9 @@ export function getSalaryParams(year?: SalaryYear): SalaryYearParams {
 }
 
 /** Calendar year in Europe/Berlin for the given instant. */
-export function berlinYear(now: Date = new Date()): number {
-  const year = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Berlin', year: 'numeric' }).format(now);
-  return Number(year);
-}
+export const berlinYear = berlinYearShared;
 
 /** Current Berlin year, clamped to the years the calculator has data for. */
 export function getDefaultSalaryYear(now: Date = new Date()): SalaryYear {
-  const year = berlinYear(now);
-  const first = SALARY_YEARS[0];
-  const last = SALARY_YEARS[SALARY_YEARS.length - 1];
-  if (year <= first) return first;
-  if (year >= last) return last;
-  return isSalaryYear(year) ? year : last;
+  return defaultDatasetYear(SALARY_YEARS, now);
 }

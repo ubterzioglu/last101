@@ -24,3 +24,19 @@ export function formatReviewMonth(isoDate: string): string {
   const name = MONTHS_TR[(month || 1) - 1] ?? MONTHS_TR[0];
   return `${name} ${year}`;
 }
+
+/** Calendar year in Europe/Berlin for the given instant (the site's reference time zone). */
+export function berlinYear(now: Date = new Date()): number {
+  const year = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Berlin', year: 'numeric' }).format(now);
+  return Number(year);
+}
+
+/** Current Berlin year, clamped to the years a dataset covers (`years` sorted ascending). */
+export function defaultDatasetYear<T extends number>(years: readonly T[], now: Date = new Date()): T {
+  const year = berlinYear(now);
+  const first = years[0];
+  const last = years[years.length - 1];
+  if (year <= first) return first;
+  if (year >= last) return last;
+  return years.includes(year as T) ? (year as T) : last;
+}
