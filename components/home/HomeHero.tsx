@@ -5,6 +5,7 @@ import { PhotoCard } from '@/components/site/PhotoCard';
 import { ShortcutTile } from '@/components/site/ShortcutTile';
 import { SplitHero } from '@/components/site/SplitHero';
 import { Button } from '@/components/ui/Button';
+import { TOOLS_HUB_HREF } from '@/lib/tools/registry';
 
 interface HomeHeroProps {
   /** WhatsApp community invite; the WhatsApp shortcut is left out without it. */
@@ -12,7 +13,7 @@ interface HomeHeroProps {
 }
 
 const HERO_DESCRIPTION =
-  'Almanya101, bu ülkeye taşınmayı planlayan veya burada yaşayan Türkler için hazırlanmış kapsamlı bir Türkçe rehber platformudur. Günlük yaşam, resmi işlemler, iş bulma süreci, belgeler ve topluluk bağlantıları gibi konularda adım adım yönlendirme sunar. Banka, sigorta, maaş hesaplama, vize ve para transferi gibi pratik kararlar için araçlar; belgeler, yazı dizileri ve topluluk kanallarıyla ise bir sonraki adımınızı netleştirmenizi sağlar.';
+  'Almanya101, Almanya\'ya taşınmayı planlayan veya burada yaşayan Türkler için hazırlanmış Türkçe bir rehberdir. Günlük yaşam, resmi işlemler, iş bulma, belgeler ve topluluk konularında adım adım yol gösterir. Vize, maaş, banka, sigorta ve para transferi gibi kararlar için ücretsiz araçlar; belgeler, haberler ve topluluk kanallarıyla da bir sonraki adımını netleştirmene yardım eder.';
 
 /** Home hero. The `home-hero` class is the Speakable JSON-LD target (`.home-hero p`). */
 export function HomeHero({ whatsappHref }: HomeHeroProps) {
@@ -33,10 +34,10 @@ export function HomeHero({ whatsappHref }: HomeHeroProps) {
       description={HERO_DESCRIPTION}
       actions={
         <>
-          <Button href="/is-ilanlari" arrow>
-            İşe Alım Firmaları
+          <Button href="/almanya-yolunu-sec" arrow>
+            Almanya yolunu seç
           </Button>
-          <ArrowLink href="/haberler">Güncel Haberleri Oku</ArrowLink>
+          <ArrowLink href={TOOLS_HUB_HREF}>Tüm araçları gör</ArrowLink>
         </>
       }
       media={

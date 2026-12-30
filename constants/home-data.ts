@@ -3,59 +3,29 @@
  * Extracted from app/page.tsx for maintainability
  */
 
-import {
-  ArrowLeftRight,
-  Banknote,
-  BookOpenCheck,
-  BookUser,
-  BriefcaseBusiness,
-  Building2,
-  Calculator,
-  CalendarCheck,
-  ChartColumn,
-  ClipboardCheck,
-  Code,
-  FileText,
-  GraduationCap,
-  HeartHandshake,
-  Landmark,
-  Lightbulb,
-  Mail,
-  MapPin,
-  MessagesSquare,
-  Newspaper,
-  NotebookPen,
-  Puzzle,
-  ShieldCheck,
-  Signpost,
-  Stamp,
-  Sun,
-  Target,
-  TreePalm,
-  UserPlus,
-  UsersRound,
-  Wrench,
-} from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { AlmTone } from '@/constants/design-tokens';
-import { TOOL_CATALOG } from '@/lib/tools/catalog';
-import type { ToolCatalogItem } from '@/lib/tools/types';
+import { TOOL_ACCESS_LABELS, getHomeTools, type ToolRegistryEntry } from '@/lib/tools/registry';
 
-export type HomeServiceGroupId = 'araclar' | 'icerik' | 'topluluk';
+export type HomeToolGroupId = 'tasinmadan-once' | 'is-ve-maas' | 'yasarken';
 
-/** One tile of the home service grid (shape-compatible with the site ServiceItem). */
+/** One tile of the curated home tool grid (shape-compatible with the site ServiceItem). */
 export interface HomeLinkItem {
   href: string;
   title: string;
   description: string;
   icon: LucideIcon;
-  group: HomeServiceGroupId;
+  /** How the tool opens, e.g. "İlk 3 soru açık". */
+  meta: string;
+  group: HomeToolGroupId;
 }
 
-export interface HomeServiceGroup {
-  id: HomeServiceGroupId;
+export interface HomeToolGroup {
+  id: HomeToolGroupId;
   title: string;
   tone: AlmTone;
+  /** Registry slugs, in display order. */
+  slugs: readonly string[];
 }
 
 export interface HomeIntentItem {
@@ -68,69 +38,46 @@ export interface HomeFaqItem {
   answer: string;
 }
 
-export const HOME_SERVICE_GROUPS: HomeServiceGroup[] = [
-  { id: 'araclar', title: 'Araçlar', tone: 'blue' },
-  { id: 'icerik', title: 'İçerik ve rehber', tone: 'green' },
-  { id: 'topluluk', title: 'Topluluk ve biz', tone: 'orange' },
-];
-
-export const TOOL_ITEMS: HomeLinkItem[] = [
-  { href: '/banka-secim', title: 'Banka Seçim Aracı', description: 'Banka profilinizi belirleyin.', icon: Landmark, group: 'araclar' },
-  { href: '/sigorta-secim', title: 'Sigorta Seçim Aracı', description: 'Sigortaları önceliklendirin.', icon: ShieldCheck, group: 'araclar' },
-  { href: '/maas-hesaplama', title: 'Brüt Net Maaş Hesaplama', description: 'Net maaşınızı anında görün.', icon: Calculator, group: 'araclar' },
-  { href: '/stepstone-karsilastirma', title: 'StepStone 2026 Maaş Karşılaştırma', description: 'Maaşlarınızı karşılaştırın.', icon: ChartColumn, group: 'araclar' },
-  { href: '/vatandaslik-testi', title: 'Vatandaşlık Testi', description: 'Deneme sınavı çözün.', icon: BookOpenCheck, group: 'araclar' },
-  { href: '/para-transferi', title: 'Para Transferi Seçim Aracı', description: 'Uygun aracı bulun!', icon: ArrowLeftRight, group: 'araclar' },
-  { href: '/vize-secim', title: 'Almanya Vize Seçim Aracı', description: 'Hangi vizeye başvurmanız gerektiğini öğrenin.', icon: Stamp, group: 'araclar' },
-  { href: '/tatil/almanya', title: '2026 Almanya Tatil Planlayıcı', description: '2026 tatilinizi planlayın.', icon: Sun, group: 'araclar' },
-  { href: '/tatil/turkiye', title: '2026 Türkiye Tatil Planlayıcı', description: '2026 tatilinizi planlayın.', icon: TreePalm, group: 'araclar' },
-  { href: '/hizmet-rehberi', title: 'Türk Hizmet Rehberi', description: 'Doktor, avukat, restoran, market - Türkçe destek bulun!', icon: BookUser, group: 'icerik' },
-  { href: '/is-ilanlari', title: 'İşe Alım Firmaları', description: "Almanya'daki işe alım ajanslarını inceleyin.", icon: Building2, group: 'icerik' },
-];
-
-/** The old "İş İlanları" card duplicated /is-ilanlari (kept above as "İşe Alım Firmaları"). */
-export const OTHER_LINK_ITEMS: HomeLinkItem[] = [
-  { href: '/blog', title: 'Blog', description: 'Topluluk köşe yazıları ve notlar.', icon: NotebookPen, group: 'icerik' },
-  { href: '/haberler', title: 'Haberler', description: 'Güncel haberler ve gelişmeler.', icon: Newspaper, group: 'icerik' },
-  { href: '/belgeler', title: 'Yararlı Belgeler', description: 'İhtiyacınız olan belgeler ve formlar.', icon: FileText, group: 'icerik' },
-  { href: '/ekibimize-katil', title: 'Bize Katıl!', description: 'Ekibimize katılmak için tıkla!', icon: UserPlus, group: 'topluluk' },
-  { href: '/hakkimizda', title: 'Biz kimiz?', description: 'almanya101 ekibini tanıyın!', icon: UsersRound, group: 'topluluk' },
-  { href: '/hizmet-rehberi/oneri', title: 'Hizmet Öner', description: 'Uzman ekleyin!', icon: Lightbulb, group: 'topluluk' },
-  { href: '/iletisim', title: 'İletişim', description: 'Bize hızlıca ulaşın.', icon: Mail, group: 'topluluk' },
-  { href: '/software-hub', title: 'Software Hub', description: 'Yazılım projelerimizi keşfedin!', icon: Code, group: 'icerik' },
-  { href: '/topluluk', title: 'Topluluğa Katıl', description: 'Türk topluluğuna dahil olun!', icon: MessagesSquare, group: 'topluluk' },
-];
-
 /**
- * Interactive planning tools derived from the shared TOOL_CATALOG, so the home
- * grid stays in sync as the catalog grows. Only the icon is chosen here.
+ * The home page shows a curated set of tools (registry `homeOrder`), grouped
+ * by what the visitor is trying to do; the hub lists the rest.
  */
-const NEW_TOOL_ICONS: Record<string, LucideIcon> = {
-  'almanya-yolunu-sec': Signpost,
-  'almanya-maas-beklentisi': Banknote,
-  'almanyaya-hazir-misin': ClipboardCheck,
-  'hangi-sehir-sana-uygun': MapPin,
-  'topluluk-ve-danismanlik': HeartHandshake,
-  'kariyer-ve-egitim-rotasi': GraduationCap,
-  'almanya-yasam-tarzi-uyumu': Puzzle,
-  'ilk-90-gun-planlayici': CalendarCheck,
-  'once-hangi-sorunu-cozmelisin': Target,
-  'almanyada-is-bulma-olasiligi': BriefcaseBusiness,
-};
+export const HOME_TOOL_GROUPS: readonly HomeToolGroup[] = [
+  {
+    id: 'tasinmadan-once',
+    title: 'Taşınmadan önce',
+    tone: 'blue',
+    slugs: ['almanya-yolunu-sec', 'vize-secim', 'almanyaya-hazir-misin'],
+  },
+  { id: 'is-ve-maas', title: 'İş ve maaş', tone: 'green', slugs: ['maas-hesaplama', 'is-ilanlari'] },
+  {
+    id: 'yasarken',
+    title: "Almanya'da yaşarken",
+    tone: 'orange',
+    slugs: ['banka-secim', 'hizmet-rehberi', 'tatil/almanya'],
+  },
+];
 
-function toHomeLinkItem(tool: ToolCatalogItem): HomeLinkItem {
+function toHomeLinkItem(tool: ToolRegistryEntry, group: HomeToolGroupId): HomeLinkItem {
   return {
-    href: `/${tool.slug}`,
+    href: tool.href,
     title: tool.title,
     description: tool.description,
-    icon: NEW_TOOL_ICONS[tool.slug] ?? Wrench,
-    group: 'araclar',
+    icon: tool.icon,
+    meta: TOOL_ACCESS_LABELS[tool.access],
+    group,
   };
 }
 
-export const NEW_TOOL_ITEMS: HomeLinkItem[] = TOOL_CATALOG.map(toHomeLinkItem);
+const HOME_TOOLS = getHomeTools();
 
-export const HOMEPAGE_ITEMS: HomeLinkItem[] = [...NEW_TOOL_ITEMS, ...TOOL_ITEMS, ...OTHER_LINK_ITEMS];
+/** Curated home tiles, grouped and ordered as in HOME_TOOL_GROUPS. */
+export const HOMEPAGE_ITEMS: HomeLinkItem[] = HOME_TOOL_GROUPS.flatMap((group) =>
+  group.slugs.flatMap((slug) => {
+    const tool = HOME_TOOLS.find((entry) => entry.slug === slug);
+    return tool ? [toHomeLinkItem(tool, group.id)] : [];
+  }),
+);
 
 /**
  * Publication dates of the home page itself: rendered in the footer note and
