@@ -1,5 +1,6 @@
-import BrokenLinkReportsAdminClient from '@/components/BrokenLinkReportsAdminClient';
+import { redirect } from 'next/navigation';
 
+/** Broken link reports now live in İşe Alım Ajansları as the "Bildirimler" tab. */
 export default function BrokenLinkReportsAdminPage() {
-  return <BrokenLinkReportsAdminClient />;
+  redirect('/admin/recruitment-agencies?tab=bildirimler');
 }

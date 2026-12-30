@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { withAdmin } from '@/lib/admin/withAuth';
+import { adminErrorResponse } from '@/lib/admin/errors';
 import {
   buildJobPayload,
   getServiceFinderClient,
@@ -17,7 +18,7 @@ export const GET = withAdmin(async (request) => {
     if (error) throw error;
     return NextResponse.json({ items: data || [] });
   } catch (error) {
-    return NextResponse.json({ error: (error as Error).message || 'Internal server error' }, { status: 500 });
+    return adminErrorResponse(error, 'admin/service-finder/jobs');
   }
 });
 
@@ -39,7 +40,7 @@ export const POST = withAdmin(async (request) => {
 
     const payload = buildJobPayload(body, template);
     if (!payload.provider_type || !payload.location_label) {
-      return NextResponse.json({ error: 'provider_type ve location_label zorunlu.' }, { status: 400 });
+      return NextResponse.json({ error: 'Meslek türü ve şehir zorunludur.' }, { status: 400 });
     }
 
     const { data, error } = await client
@@ -50,6 +51,6 @@ export const POST = withAdmin(async (request) => {
     if (error) throw error;
     return NextResponse.json({ ok: true, job: data });
   } catch (error) {
-    return NextResponse.json({ error: (error as Error).message || 'Internal server error' }, { status: 500 });
+    return adminErrorResponse(error, 'admin/service-finder/jobs');
   }
 });

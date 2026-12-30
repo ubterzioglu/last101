@@ -6,7 +6,7 @@ import { AdminEmptyState } from '@/components/admin/ui/AdminEmptyState';
 import { AdminFilterBar } from '@/components/admin/ui/AdminFilterBar';
 import { AdminModal } from '@/components/admin/ui/AdminModal';
 import { AdminStatusBadge, STATUS_TONES, statusTone } from '@/components/admin/ui/AdminStatusBadge';
-import { AdminTabs } from '@/components/admin/ui/AdminTabs';
+import { AdminTabPanel, AdminTabs } from '@/components/admin/ui/AdminTabs';
 import {
   AdminTable,
   AdminTd,
@@ -138,23 +138,34 @@ describe('AdminFilterBar', () => {
 });
 
 describe('AdminTabs', () => {
-  it('renders a button group with the active tab pressed', () => {
+  const tabs = [
+    { key: 'a', label: 'Birinci' },
+    { key: 'b', label: 'İkinci', count: 3 },
+  ];
+
+  it('renders an ARIA tablist with only the active tab focusable', () => {
     const html = renderToStaticMarkup(
-      createElement(AdminTabs, {
-        tabs: [
-          { key: 'a', label: 'Birinci' },
-          { key: 'b', label: 'İkinci' },
-        ],
-        active: 'b',
-        onChange: () => undefined,
-      })
+      createElement(AdminTabs, { tabs, active: 'b', onChange: () => undefined, idBase: 'demo', ariaLabel: 'Demo' })
     );
-    expect(html).toContain('role="group"');
-    expect(html).not.toContain('role="tab');
-    expect(html.match(/aria-pressed="/g)).toHaveLength(2);
-    expect(html).toContain('aria-pressed="true"');
+    expect(html).toContain('role="tablist"');
+    expect(html).toContain('aria-label="Demo"');
+    expect(html.match(/role="tab"/g)).toHaveLength(2);
+    expect(html).toContain('id="demo-tab-b"');
+    expect(html).toContain('aria-selected="true"');
+    expect(html).toContain('aria-controls="demo-panel"');
+    expect(html.match(/tabindex="0"/g)).toHaveLength(1);
+    expect(html.match(/tabindex="-1"/g)).toHaveLength(1);
     expect(html).toContain('border-brand-700');
     expect(html).toContain('min-h-[44px]');
+    expect(html).toContain('>3<');
+  });
+
+  it('labels the panel with the active tab', () => {
+    const html = renderToStaticMarkup(createElement(AdminTabPanel, { idBase: 'demo', active: 'b' }, 'içerik'));
+    expect(html).toContain('role="tabpanel"');
+    expect(html).toContain('id="demo-panel"');
+    expect(html).toContain('aria-labelledby="demo-tab-b"');
+    expect(html).toContain('içerik');
   });
 });
 

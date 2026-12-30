@@ -1,50 +1,31 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextResponse, type NextRequest } from 'next/server';
 import { randomUUID } from 'crypto';
 import { isCornerAuthorAuthorized } from '@/lib/admin/cornerAuthorAuth';
-import { tryCreateServiceClient } from '@/lib/supabase/admin';
+import { adminErrorResponse, serviceNotConfiguredResponse } from '@/lib/admin/errors';
+import { checkUploadContentLength, sanitizeObjectSegment, validateImageFile } from '@/lib/admin/imageUpload';
 import { authFailureResponse } from '@/lib/admin/withAuth';
-
-const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
-const ALLOWED_TYPES = new Map([
-  ['image/jpeg', 'jpg'],
-  ['image/png', 'png'],
-  ['image/webp', 'webp'],
-  ['image/gif', 'gif'],
-]);
-
-function getFileExtension(file: File): string {
-  const byType = ALLOWED_TYPES.get(file.type);
-  if (!byType) return '';
-  const extension = file.name.toLowerCase().match(/\.[a-z0-9]+$/)?.[0]?.slice(1) || '';
-  if (!extension) return byType;
-  return extension === 'jpeg' ? 'jpg' : extension;
-}
+import { tryCreateServiceClient } from '@/lib/supabase/admin';
 
 export async function POST(request: NextRequest) {
-  const slug = request.nextUrl.searchParams.get('slug');
-  const auth = await isCornerAuthorAuthorized(request, slug);
-  if (!auth.ok) return authFailureResponse(auth);
+  const auth = await isCornerAuthorAuthorized(request, request.nextUrl.searchParams.get('slug'));
+  if (!auth.ok || !auth.author) return authFailureResponse(auth);
+
+  const tooLarge = checkUploadContentLength(request.headers);
+  if (tooLarge) return NextResponse.json({ error: tooLarge }, { status: 413 });
 
   const supabase = tryCreateServiceClient();
-  if (!supabase) return NextResponse.json({ error: 'Service not configured' }, { status: 503 });
+  if (!supabase) return serviceNotConfiguredResponse();
 
   try {
     const formData = await request.formData();
-    const file = formData.get('file');
     const folder = String(formData.get('folder') || 'posts').trim() === 'profile' ? 'profile' : 'posts';
-    if (!(file instanceof File)) return NextResponse.json({ error: 'file is required' }, { status: 400 });
+    const validation = await validateImageFile(formData.get('file'));
+    if (!validation.ok) return NextResponse.json({ error: validation.error }, { status: validation.status });
 
-    const extension = getFileExtension(file);
-    if (!ALLOWED_TYPES.has(file.type) || !['jpg', 'jpeg', 'png', 'webp', 'gif'].includes(extension)) {
-      return NextResponse.json({ error: 'Sadece JPG, PNG, WEBP veya GIF görsel yüklenebilir.' }, { status: 400 });
-    }
-    if (file.size < 1 || file.size > MAX_UPLOAD_BYTES) {
-      return NextResponse.json({ error: 'Görsel boyutu 5 MB altında olmalı.' }, { status: 400 });
-    }
-
-    const objectPath = `authors/${auth.author?.slug}/${folder}/${new Date().toISOString().slice(0, 10)}/${randomUUID()}.${extension}`;
-    const { error } = await supabase.storage.from('corner').upload(objectPath, await file.arrayBuffer(), {
-      contentType: file.type,
+    const authorSegment = sanitizeObjectSegment(auth.author.slug, 'author');
+    const objectPath = `authors/${authorSegment}/${folder}/${new Date().toISOString().slice(0, 10)}/${randomUUID()}.${validation.image.extension}`;
+    const { error } = await supabase.storage.from('corner').upload(objectPath, validation.bytes, {
+      contentType: validation.image.mime,
       cacheControl: '31536000',
       upsert: false,
     });
@@ -53,12 +34,6 @@ export async function POST(request: NextRequest) {
     const { data } = supabase.storage.from('corner').getPublicUrl(objectPath);
     return NextResponse.json({ ok: true, url: data.publicUrl, path: objectPath });
   } catch (error) {
-    console.error('corner-author-upload failed:', error);
-    const e = error as Error;
-    return NextResponse.json({ error: e.message || 'Upload failed' }, { status: 500 });
+    return adminErrorResponse(error, 'corner-author-upload');
   }
-}
-
-export async function OPTIONS() {
-  return new NextResponse(null, { status: 204 });
 }

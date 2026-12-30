@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { withAdmin } from '@/lib/admin/withAuth';
+import { adminErrorResponse, serviceNotConfiguredResponse } from '@/lib/admin/errors';
 import { tryCreateServiceClient } from '@/lib/supabase/admin';
 import { buildIlikeOrFilter } from '@/lib/news/search';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -34,8 +35,13 @@ function normalizeType(value: unknown) {
 
 function normalizeLimit(value: unknown) {
   const parsed = Number.parseInt(String(value || ''), 10);
-  if (!Number.isFinite(parsed)) return 200;
-  return Math.min(Math.max(parsed, 1), 500);
+  if (!Number.isFinite(parsed)) return 25;
+  return Math.min(Math.max(parsed, 1), 200);
+}
+
+function normalizePage(value: unknown) {
+  const parsed = Number.parseInt(String(value || ''), 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 1;
 }
 
 function normalizeSearch(value: unknown) {
@@ -54,7 +60,7 @@ async function countRows(supabase: SupabaseClient, status: string, type: string)
 export const GET = withAdmin(async (request) => {
   const supabase = tryCreateServiceClient();
   if (!supabase) {
-    return NextResponse.json({ error: 'Service not configured' }, { status: 503 });
+    return serviceNotConfiguredResponse();
   }
 
   const searchParams = request.nextUrl.searchParams;
@@ -62,13 +68,15 @@ export const GET = withAdmin(async (request) => {
   const type = normalizeType(searchParams.get('type'));
   const limit = normalizeLimit(searchParams.get('limit'));
   const search = normalizeSearch(searchParams.get('q'));
+  const page = normalizePage(searchParams.get('page'));
+  const offset = (page - 1) * limit;
 
   try {
     let query = supabase
       .from('provider_submissions')
-      .select('*')
+      .select('*', { count: 'exact' })
       .order('created_at', { ascending: false })
-      .limit(limit);
+      .range(offset, offset + limit - 1);
 
     if (status !== 'all') query = query.eq('status', status);
     if (type !== 'all') query = query.eq('type', type);
@@ -76,7 +84,7 @@ export const GET = withAdmin(async (request) => {
       query = query.or(buildIlikeOrFilter(['display_name', 'city', 'note'], search));
     }
 
-    const [{ data, error }, total, pending, approved, rejected] = await Promise.all([
+    const [{ data, error, count }, total, pending, approved, rejected] = await Promise.all([
       query,
       countRows(supabase, 'all', type),
       countRows(supabase, 'pending', type),
@@ -89,12 +97,13 @@ export const GET = withAdmin(async (request) => {
     return NextResponse.json({
       ok: true,
       items: Array.isArray(data) ? data : [],
+      total: Number(count || 0),
+      page,
+      limit,
       stats: { total, pending, approved, rejected },
     });
   } catch (error) {
-    console.error('provider-submissions-admin-list failed:', error);
-    const message = error instanceof Error ? error.message : 'Internal server error';
-    return NextResponse.json({ error: message }, { status: 500 });
+    return adminErrorResponse(error, 'provider-submissions-admin-list');
   }
 });
 

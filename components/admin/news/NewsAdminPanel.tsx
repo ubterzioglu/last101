@@ -1,117 +1,108 @@
 'use client';
 
-import { useCallback, useState } from 'react';
+import { useCallback } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import {
-  NewsAdminShell,
-  type NewsAdminTab,
-  type NewsAdminTabItem,
-} from '@/components/admin/news/NewsAdminShell';
+import { useUnsavedChanges } from '@/components/admin/AdminSessionContext';
+import { NewsAdminShell, type NewsAdminTab, type NewsAdminTabItem } from '@/components/admin/news/NewsAdminShell';
 import { NewsQueueAdminClient } from '@/components/admin/news/NewsQueueAdminClient';
 import { NewsEditorAdminClient } from '@/components/admin/news/NewsEditorAdminClient';
 import { NewsSourcesAdminClient } from '@/components/admin/news/NewsSourcesAdminClient';
 import { NewsPipelineAdminClient } from '@/components/admin/news/NewsPipelineAdminClient';
 import { NewsSettingsAdminClient } from '@/components/admin/news/NewsSettingsAdminClient';
-import { clearAdminAuth } from '@/lib/admin/clientAuth';
-import { useAdminGate } from '@/hooks/useAdminGate';
+import { NewsGuideAdminClient } from '@/components/admin/news/NewsGuideAdminClient';
 
-const TABS: NewsAdminTabItem[] = [
-  { id: 'kuyruk', label: 'Kuyruk' },
-  { id: 'editor', label: 'Yeni Haber' },
-  { id: 'kaynaklar', label: 'Kaynaklar' },
-  { id: 'pipeline', label: 'Pipeline' },
-  { id: 'ayarlar', label: 'Ayarlar' },
-];
+const TAB_IDS: readonly NewsAdminTab[] = ['kuyruk', 'editor', 'kaynaklar', 'pipeline', 'ayarlar', 'kilavuz'];
 
 const TAB_META: Record<NewsAdminTab, { title: string; description: string }> = {
   kuyruk: {
-    title: 'Haber Yönetimi',
-    description: 'İnceleme kuyruğunu, yayınlanan içerikleri ve editoryal aksiyonları tek operatörlü akışla yönetin.',
+    title: 'Haberler',
+    description: 'İnceleme kuyruğunu, yayındaki haberleri ve editoryal işlemleri buradan yönet.',
   },
   editor: {
     title: 'Haber Editörü',
-    description: 'Başlığı, özeti, kaynak bilgilerini ve hero ayarlarını düzenleyin. Sağ panelde ham veri ve işlem geçmişi görünür.',
+    description: 'Başlık, özet, kaynak ve hero ayarlarını düzenle. Sağ panelde ham veri ve işlem geçmişi görünür.',
   },
   kaynaklar: {
-    title: 'Kaynak Yönetimi',
-    description: 'RSS, MRSS ve manuel kaynakları yönetin; test edin, öncelik verin ve tekil çalıştırın.',
+    title: 'Kaynaklar',
+    description: 'RSS, MRSS ve manuel kaynakları yönet; test et, öncelik ver ve tek tek çalıştır.',
   },
   pipeline: {
     title: 'Pipeline',
-    description: 'Manuel tetikleme, son ingest çalışmaları ve kaynak bazlı operasyon durumu burada görünür.',
+    description: 'Elle tetikleme, son çalışmalar ve çalışma günlükleri.',
   },
   ayarlar: {
     title: 'Pipeline Ayarları',
-    description: 'Kod değiştirmeden pipeline davranışını, retention sürelerini ve AI limitlerini güncelleyin.',
+    description: 'Kod değiştirmeden pipeline davranışını, saklama sürelerini ve yapay zeka limitlerini güncelle.',
+  },
+  kilavuz: {
+    title: 'Haber Kılavuzu',
+    description: 'Otomatik haber akışının adım adım kullanımı.',
   },
 };
 
-function isNewsAdminTab(value: string | null): value is NewsAdminTab {
-  return value === 'kuyruk' || value === 'editor' || value === 'kaynaklar' || value === 'pipeline' || value === 'ayarlar';
+function parseTab(value: string | null): NewsAdminTab {
+  return TAB_IDS.includes(value as NewsAdminTab) ? (value as NewsAdminTab) : 'kuyruk';
 }
 
-interface NewsAdminPanelProps {
-  initialTab?: string;
-  initialPostId?: string;
-}
-
-export function NewsAdminPanel({ initialTab, initialPostId }: NewsAdminPanelProps) {
+/**
+ * Single-page news admin. The URL is the source of truth (`?tab=`, `?id=` for the editor, queue
+ * filters), so dashboard deep links, guide links and the back button all land on the right tab.
+ * Leaving a tab with unsaved editor changes asks first.
+ */
+export function NewsAdminPanel() {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const { confirmLeave } = useUnsavedChanges();
 
-  const gateStatus = useAdminGate();
+  const activeTab = parseTab(searchParams.get('tab'));
+  const editingPostId = activeTab === 'editor' ? searchParams.get('id') : null;
 
-  const [activeTab, setActiveTab] = useState<NewsAdminTab>(isNewsAdminTab(initialTab ?? null) ? (initialTab as NewsAdminTab) : 'kuyruk');
-  const [editingPostId, setEditingPostId] = useState<string | null>(initialPostId ?? null);
-
-  const syncUrl = useCallback(
-    (tab: NewsAdminTab, postId: string | null) => {
-      const params = new URLSearchParams(searchParams.toString());
+  const navigate = useCallback(
+    (tab: NewsAdminTab, postId: string | null = null) => {
+      const params = new URLSearchParams();
       params.set('tab', tab);
-      if (tab === 'editor' && postId) {
-        params.set('id', postId);
-      } else {
-        params.delete('id');
-      }
+      if (tab === 'editor' && postId) params.set('id', postId);
       router.replace(`${pathname}?${params.toString()}`, { scroll: false });
     },
-    [pathname, router, searchParams],
+    [pathname, router],
   );
 
   const goToTab = useCallback(
-    (tab: NewsAdminTab) => {
-      setActiveTab(tab);
-      // Switching to the editor tab from the nav starts a fresh "new post" form.
-      const nextPostId = tab === 'editor' ? editingPostId : null;
-      syncUrl(tab, nextPostId);
+    async (tab: NewsAdminTab) => {
+      if (tab === activeTab) return;
+      if (!(await confirmLeave())) return;
+      // The editor tab from the tab bar always opens a fresh "new post" form.
+      navigate(tab, null);
     },
-    [editingPostId, syncUrl],
+    [activeTab, confirmLeave, navigate],
   );
 
   const openEditor = useCallback(
-    (postId: string | null) => {
-      setEditingPostId(postId);
-      setActiveTab('editor');
-      syncUrl('editor', postId);
+    async (postId: string | null) => {
+      if (!(await confirmLeave())) return;
+      navigate('editor', postId);
     },
-    [syncUrl],
+    [confirmLeave, navigate],
   );
 
-  function handleLogout() {
-    clearAdminAuth();
-    setActiveTab('kuyruk');
-    setEditingPostId(null);
-    router.replace('/admin');
-  }
-
-  if (gateStatus !== 'authed') {
-    return (
-      <div className="min-h-screen bg-page text-ink">
-        <div className="px-4 py-20 text-center text-sm text-muted sm:px-6 lg:px-9">Admin oturumu doğrulanıyor...</div>
-      </div>
-    );
-  }
+  const tabs: NewsAdminTabItem[] = TAB_IDS.map((id) => ({
+    id,
+    label:
+      id === 'kuyruk'
+        ? 'Kuyruk'
+        : id === 'editor'
+          ? editingPostId
+            ? 'Editör'
+            : 'Yeni Haber'
+          : id === 'kaynaklar'
+            ? 'Kaynaklar'
+            : id === 'pipeline'
+              ? 'Pipeline'
+              : id === 'ayarlar'
+                ? 'Ayarlar'
+                : 'Kılavuz',
+  }));
 
   const meta = TAB_META[activeTab];
 
@@ -119,24 +110,25 @@ export function NewsAdminPanel({ initialTab, initialPostId }: NewsAdminPanelProp
     <NewsAdminShell
       title={meta.title}
       description={meta.description}
-      tabs={TABS}
+      tabs={tabs}
       activeTab={activeTab}
-      onTabChange={goToTab}
-      onLogout={handleLogout}
+      onTabChange={(tab) => void goToTab(tab)}
     >
       {activeTab === 'kuyruk' ? (
-        <NewsQueueAdminClient onEdit={(id) => openEditor(id)} onCreateNew={() => openEditor(null)} />
+        <NewsQueueAdminClient onEdit={(id) => void openEditor(id)} onCreateNew={() => void openEditor(null)} />
       ) : null}
       {activeTab === 'editor' ? (
         <NewsEditorAdminClient
           key={editingPostId ?? 'new'}
           postId={editingPostId ?? undefined}
-          onCreated={(id) => openEditor(id)}
+          onCreated={(id) => navigate('editor', id)}
+          onDeleted={() => navigate('kuyruk')}
         />
       ) : null}
       {activeTab === 'kaynaklar' ? <NewsSourcesAdminClient /> : null}
       {activeTab === 'pipeline' ? <NewsPipelineAdminClient /> : null}
       {activeTab === 'ayarlar' ? <NewsSettingsAdminClient /> : null}
+      {activeTab === 'kilavuz' ? <NewsGuideAdminClient /> : null}
     </NewsAdminShell>
   );
 }

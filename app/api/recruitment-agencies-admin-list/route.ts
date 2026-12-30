@@ -1,64 +1,60 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
-import { isAdminAuthorized } from '@/lib/admin/adminAuth';
+import { NextResponse } from 'next/server';
+import { withAdmin } from '@/lib/admin/withAuth';
+import { adminErrorResponse, serviceNotConfiguredResponse } from '@/lib/admin/errors';
+import { tryCreateServiceClient } from '@/lib/supabase/admin';
 import { buildIlikeOrFilter } from '@/lib/news/search';
 
-export async function GET(request: NextRequest) {
+const AGENCY_COLUMNS = 'id, name, url, description, category, status, created_at, updated_at';
+
+function clampInt(value: string | null, fallback: number, min: number, max: number): number {
+  const parsed = Number.parseInt(String(value || ''), 10);
+  if (!Number.isFinite(parsed)) return fallback;
+  return Math.min(Math.max(parsed, min), max);
+}
+
+/** Agencies with `status`, `search`, `page`, `limit`; totals come from count queries. Service role. */
+export const GET = withAdmin(async (request) => {
+  const supabase = tryCreateServiceClient();
+  if (!supabase) return serviceNotConfiguredResponse();
+
+  const params = request.nextUrl.searchParams;
+  const status = params.get('status');
+  const search = String(params.get('search') || '').trim().slice(0, 120);
+  const limit = clampInt(params.get('limit'), 50, 1, 200);
+  const page = clampInt(params.get('page'), 1, 1, 100000);
+  const offset = (page - 1) * limit;
+
   try {
-    const auth = await isAdminAuthorized(request);
-    if (!auth.ok) {
-      return NextResponse.json({ error: auth.reason || 'Unauthorized' }, { status: auth.status });
-    }
-
-    const supabase = await createClient();
-    const searchParams = request.nextUrl.searchParams;
-    const status = searchParams.get('status');
-    const search = searchParams.get('search');
-
-    // Base query
     let query = supabase
       .from('recruitment_agencies')
-      .select('id, name, url, description, category, status, created_at, updated_at')
-      .order('created_at', { ascending: false });
+      .select(AGENCY_COLUMNS, { count: 'exact' })
+      .order('created_at', { ascending: false })
+      .range(offset, offset + limit - 1);
+    if (status === 'active' || status === 'inactive') query = query.eq('status', status);
+    if (search) query = query.or(buildIlikeOrFilter(['name', 'description', 'url'], search));
 
-    // Apply filters
-    if (status && status !== 'all') {
-      query = query.eq('status', status);
-    }
-
-    if (search && search.trim()) {
-      query = query.or(buildIlikeOrFilter(['name', 'description', 'url'], search.trim()));
-    }
-
-    const { data: agencies, error } = await query;
-
-    if (error) {
-      console.error('Supabase error:', error);
-      return NextResponse.json({ error: 'Database error' }, { status: 500 });
-    }
-
-    // Get stats
-    const { data: statsData, error: statsError } = await supabase
-      .from('recruitment_agencies')
-      .select('status');
-
-    let stats = { total: 0, active: 0, inactive: 0 };
-    if (!statsError && statsData) {
-      stats.total = statsData.length;
-      stats.active = statsData.filter(item => item.status === 'active').length;
-      stats.inactive = statsData.filter(item => item.status === 'inactive').length;
-    }
+    const countBase = () => supabase.from('recruitment_agencies').select('id', { count: 'exact', head: true });
+    const [{ data, error, count }, total, active, inactive] = await Promise.all([
+      query,
+      countBase(),
+      countBase().eq('status', 'active'),
+      countBase().eq('status', 'inactive'),
+    ]);
+    if (error) throw error;
+    if (total.error) throw total.error;
 
     return NextResponse.json({
-      agencies: agencies || [],
-      stats,
+      agencies: data || [],
+      total: Number(count || 0),
+      page,
+      limit,
+      stats: {
+        total: Number(total.count || 0),
+        active: Number(active.count || 0),
+        inactive: Number(inactive.count || 0),
+      },
     });
-
   } catch (error) {
-    console.error('API Error:', error);
-    return NextResponse.json(
-      { error: 'Internal server error' },
-      { status: 500 }
-    );
+    return adminErrorResponse(error, 'recruitment-agencies-admin-list');
   }
-}
+});

@@ -35,8 +35,8 @@ export const POST = withAdmin<RouteContext>(async (request, context) => {
       .eq('id', id)
       .maybeSingle();
     if (error) throw error;
-    if (!data) return NextResponse.json({ error: 'Not found' }, { status: 404 });
-    if (!data.feed_url) return NextResponse.json({ error: 'Source has no feed_url' }, { status: 400 });
+    if (!data) return NextResponse.json({ error: 'Kaynak bulunamadı.' }, { status: 404 });
+    if (!data.feed_url) return NextResponse.json({ error: 'Bu kaynağın feed adresi yok.' }, { status: 400 });
 
     const response = await fetchFeedSafely(data.feed_url);
     const preview = collectFeedPreview(response.text);
