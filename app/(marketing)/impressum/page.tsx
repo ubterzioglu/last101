@@ -3,9 +3,9 @@ import { createMetadata } from '@/lib/seo/metadata';
 import { LegalPage, LegalSection } from '@/components/layout/LegalPage';
 
 export const metadata = createMetadata({
-  title: 'Impressum',
+  title: 'Impressum: Yasal Sağlayıcı Bilgileri',
   description:
-    'almanya101 Impressum — § 5 DDG uyarınca yasal sağlayıcı bilgileri ve iletişim.',
+    'almanya101 Impressum: § 5 DDG (Digitale-Dienste-Gesetz) uyarınca hizmet sağlayıcı, adres ve iletişim bilgileri.',
   path: '/impressum',
 });
 

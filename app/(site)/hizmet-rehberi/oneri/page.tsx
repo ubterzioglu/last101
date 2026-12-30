@@ -7,9 +7,9 @@ import { Container } from '@/components/ui/Container';
 import HizmetOnerClient from './HizmetOnerClient';
 
 export const metadata = createMetadata({
-  title: 'Hizmet Öner',
+  title: 'Hizmet Rehberine Türkçe Hizmet Veren Uzman Öner',
   description:
-    "Almanya'da bildiğiniz Türkçe hizmet veren uzmanları önerin. Admin onayından sonra rehbere eklensin.",
+    "Almanya'da Türkçe hizmet veren bir doktor, avukat veya uzman biliyorsan öner; ekibimiz kontrol ettikten sonra rehbere eklenir.",
   path: '/hizmet-rehberi/oneri',
 });
 

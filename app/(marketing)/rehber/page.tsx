@@ -72,7 +72,7 @@ export default async function RehberPage() {
       <Section>
         <SectionHeader
           title="Tüm Rehberler"
-          description="İhtiyacınız olan bilgiyi hızlıca bulun. Rehberlerimiz düzenli olarak güncellenir."
+          description="İhtiyacın olan bilgiyi hızlıca bul. Rehberlerimiz düzenli olarak güncellenir."
         />
         <div className="mt-10">
           {articles.length === 0 ? (
@@ -106,7 +106,7 @@ export default async function RehberPage() {
 
       <CtaRow
         title="Konu Önerin"
-        description="Aradığınız bir konu hakkında rehber bulamadınız mı? Bize konu önerin, uzmanlarımız hazırlasın."
+        description="Aradığın konuda bir rehber bulamadın mı? Bize konu öner, ekibimiz hazırlasın."
         action={
           <div className="flex flex-wrap gap-3">
             <Button href="/iletisim" arrow>

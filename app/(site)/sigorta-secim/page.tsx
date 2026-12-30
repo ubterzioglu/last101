@@ -8,7 +8,7 @@ import { INSURANCE_TYPES, QUESTIONS } from './data';
 import { SITE_URL } from '@/lib/utils/constants';
 
 export const metadata = createMetadata({
-  title: 'Sigorta Seçim Aracı',
+  title: "Almanya'da Hangi Sigortalar Gerekli? Sigorta Seçim Aracı",
   description: 'Almanya\'da hangi sigortaya önce ihtiyacın olduğunu 20 soruda öğren: yüksek öncelikli, durumuna bağlı ve opsiyonel sigortalar.',
   path: '/sigorta-secim',
 });

@@ -127,7 +127,7 @@ function DarkAuthLayout({ title, subtitle, heroTitle, heroSubtitle, accent, chil
 
         <div className="relative p-10 text-xs text-white/45">
           © {''}
-          almanya101 — Almanya&apos;da yaşayan Türkler için.
+          almanya101 · Almanya&apos;da yaşayan Türkler için.
         </div>
       </aside>
 

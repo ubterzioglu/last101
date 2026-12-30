@@ -59,7 +59,7 @@ function ModeCard({
             onChange={(e) => onEyaletChange(e.target.value)}
             className={FIELD_CONTROL_CLASS}
           >
-            <option value="">Seçiniz</option>
+            <option value="">Eyalet seç</option>
             {EYALETLER.map((eyalet) => (
               <option key={eyalet} value={eyalet}>
                 {eyalet}
@@ -97,7 +97,7 @@ export function ModeSelect({ seciliEyalet, onEyaletChange, onStart }: ModeSelect
           icon={BookOpen}
           tone="blue"
           title="Tüm Sorular (300)"
-          description="Genel soruların tamamı arasından 300 soru ile tam test yapın."
+          description="Genel soruların tamamı arasından 300 soru ile tam test yap."
           onStart={() => onStart('all')}
         />
         <ModeCard
@@ -106,7 +106,7 @@ export function ModeSelect({ seciliEyalet, onEyaletChange, onStart }: ModeSelect
           tone="orange"
           title="Gerçek Deneme Sınavı"
           subtitle="(30 genel + 3 eyalet)"
-          description="Genel sorulardan 30, seçtiğiniz eyaletten 3 soru ile klasik sınav formatı."
+          description="Genel sorulardan 30, seçtiğin eyaletten 3 soru ile klasik sınav formatı."
           selectId="vatandaslik-eyalet-gercek"
           onStart={() => onStart('real')}
         />
@@ -115,7 +115,7 @@ export function ModeSelect({ seciliEyalet, onEyaletChange, onStart }: ModeSelect
           icon={MapPin}
           tone="green"
           title="Eyalet Soruları (10)"
-          description="Sadece seçtiğiniz eyalete özel 10 soru ile hızlı test."
+          description="Yalnızca seçtiğin eyalete özel 10 soru ile hızlı test."
           selectId="vatandaslik-eyalet-eyalet"
           onStart={() => onStart('state')}
         />

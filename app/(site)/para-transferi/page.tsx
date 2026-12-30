@@ -22,22 +22,22 @@ const FAQ_ITEMS = [
   {
     question: 'Para transferi seçim aracı nasıl çalışır?',
     answer:
-      'Göndermek istediğiniz tutarı, önceliklerinizi (düşük komisyon, hız, güvenilirlik) ve varsa tercih ettiğiniz ödeme yöntemini seçerek arama yaparsınız. Araç, Almanya\'dan Türkiye\'ye para transferinde öne çıkan yöntemleri (fintech uygulamaları, banka havalesi, döviz büroları) karşılaştırarak size en uygun seçeneği önerir.',
+      'Göndermek istediğin tutarı, önceliklerini (düşük komisyon, hız, güvenilirlik) ve varsa tercih ettiğin ödeme yöntemini seçersin. Araç, Almanya\'dan Türkiye\'ye para transferinde öne çıkan yöntemleri (fintech uygulamaları, banka havalesi, döviz büroları) karşılaştırarak sana en uygun seçeneği önerir.',
   },
   {
     question: 'Almanya\'dan Türkiye\'ye en düşük komisyonlu transfer yöntemi hangisi?',
     answer:
-      'Genel olarak Wise, Remitly ve Paysend gibi fintech uygulamaları, geleneksel banka havalelerine kıyasla çok daha düşük toplam maliyet (komisyon + döviz kuru farkı) sunar. Ancak en avantajlı seçenek transfer tutarına, gönderim hızına ve anlık döviz kuruna göre değişir; bu yüzden göndermeden önce araçtaki karşılaştırmayı kontrol etmeniz önerilir.',
+      'Genel olarak Wise, Remitly ve Paysend gibi fintech uygulamaları, geleneksel banka havalelerine kıyasla çok daha düşük toplam maliyet (komisyon + döviz kuru farkı) sunar. Ancak en avantajlı seçenek transfer tutarına, gönderim hızına ve anlık döviz kuruna göre değişir; bu yüzden göndermeden önce araçtaki karşılaştırmayı kontrol et.',
   },
   {
     question: 'Almanya\'dan Türkiye\'ye para transferi ne kadar sürer?',
     answer:
-      'Fintech uygulamaları genellikle birkaç dakika ile birkaç saat arasında teslim eder. Banka SWIFT transferleri 1-3 iş günü sürebilir. Hafta sonları ve Türkiye ya da Almanya\'daki resmî tatil günlerinde işlemler gecikmeli gerçekleşebilir. Acil transferlerde ekspres seçeneği sunan ve anlık teslim garantisi veren platformları tercih edebilirsiniz.',
+      'Fintech uygulamaları genellikle birkaç dakika ile birkaç saat arasında teslim eder. Banka SWIFT transferleri 1-3 iş günü sürebilir. Hafta sonları ve Türkiye ya da Almanya\'daki resmî tatil günlerinde işlemler gecikmeli gerçekleşebilir. Acil transferlerde ekspres seçeneği sunan ve anlık teslim garantisi veren platformları tercih edebilirsin.',
   },
   {
     question: 'Transfer limitleri ve güvenlik konusunda nelere dikkat etmeli?',
     answer:
-      'Almanya\'da 10.000 Euro ve üzeri nakit işlemler kara para aklamayla mücadele (AML) kapsamında beyan yükümlülüğüne tabidir. Fintech platformlarının aylık veya işlem başına gönderim limitleri kimlik doğrulama seviyesine göre değişir; limit artırımı için genellikle ek belge (pasaport, gelir belgesi) gerekmektedir. Yalnızca AB veya Almanya\'da lisanslı (BaFin denetimli) platformları kullanmanız güvenliğiniz açısından önemlidir.',
+      'Almanya\'da 10.000 Euro ve üzeri nakit işlemler kara para aklamayla mücadele (AML) kapsamında beyan yükümlülüğüne tabidir. Fintech platformlarının aylık veya işlem başına gönderim limitleri kimlik doğrulama seviyesine göre değişir; limit artırımı için genellikle ek belge (pasaport, gelir belgesi) gerekmektedir. Yalnızca AB veya Almanya\'da lisanslı (BaFin denetimli) platformları kullanman güvenliğin açısından önemlidir.',
   },
 ];
 

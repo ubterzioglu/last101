@@ -7,7 +7,7 @@ import VizeClient from './VizeClient';
 import { SITE_URL } from '@/lib/utils/constants';
 
 export const metadata = createMetadata({
-  title: 'Almanya Vize Seçim Aracı',
+  title: 'Almanya Vize Seçim Aracı: Sana Uygun Vize Türünü Bul',
   description: 'Hangi Almanya vizesine başvurman gerektiğini dallanan kısa sorularla öğren: EU Mavi Kart, Fachkräftevisa, Chancenkarte, BT uzmanı vizesi ve daha fazlası.',
   path: '/vize-secim',
 });
@@ -26,7 +26,7 @@ const FAQ_ITEMS = [
   {
     question: 'Chancenkarte (Fırsat Kartı) nedir, kimler başvurabilir?',
     answer:
-      'Chancenkarte, 2024\'te yürürlüğe giren ve iş teklifi olmaksızın Almanya\'ya gelerek iş aramanıza olanak tanıyan puanlı bir vize türüdür. Başvurmak için tanınan bir diploma ve puanlama sisteminden en az 6 puan almanız gerekir; puanlar dil bilgisi, deneyim, yaş ve Almanya bağlantısı gibi kriterlerden elde edilir. Bir yıl süreyle Almanya\'da iş arayabilir, bu süre içinde haftada 20 saate kadar çalışabilirsiniz.',
+      'Chancenkarte, 2024\'te yürürlüğe giren ve iş teklifi olmaksızın Almanya\'ya gelerek iş aramana olanak tanıyan puanlı bir vize türüdür. Başvurmak için tanınan bir diploma ve puanlama sisteminden en az 6 puan alman gerekir; puanlar dil bilgisi, deneyim, yaş ve Almanya bağlantısı gibi kriterlerden elde edilir. Bir yıl süreyle Almanya\'da iş arayabilir, bu süre içinde haftada 20 saate kadar çalışabilirsin.',
   },
   {
     question: 'Almanya çalışma vizesi için hangi belgeler gerekir?',
@@ -51,7 +51,7 @@ const HOW_IT_WORKS = [
 ];
 
 const WHY =
-  "Almanya'ya göç etmek isteyenler için en büyük belirsizliklerden biri hangi vize türüne başvurmaları gerektiğidir. EU Mavi Kart, Fachkräftevisa, Chancenkarte, BT Uzmanı Vizesi, Ausbildung, Serbest Meslek, Dil Kursu… Her birinin farklı şartları ve süreçleri var. Bu araç, eğitim durumu, iş teklifi, maaş, deneyim ve hedef gibi temel değişkenleri sorarak size en uygun vize yolunu belirler ve ne yapmanız gerektiğini adım adım açıklar.";
+  "Almanya'ya göç etmek isteyenler için en büyük belirsizliklerden biri hangi vize türüne başvurmaları gerektiğidir. EU Mavi Kart, Fachkräftevisa, Chancenkarte, BT Uzmanı Vizesi, Ausbildung, Serbest Meslek, Dil Kursu… Her birinin farklı şartları ve süreçleri var. Bu araç, eğitim durumu, iş teklifi, maaş, deneyim ve hedef gibi temel değişkenleri sorarak sana en uygun vize yolunu belirler ve ne yapman gerektiğini adım adım açıklar.";
 
 export default function VizeSecimPage() {
   const pageUrl = new URL('/vize-secim', SITE_URL).toString();
@@ -60,7 +60,7 @@ export default function VizeSecimPage() {
     <>
       <WebPageJsonLd
         title="Almanya Vize Seçim Aracı"
-        description="Hangi Almanya vizesine başvurmanız gerektiğini 10-13 soruyla öğrenin. EU Mavi Kart, Fachkräftevisa, Chancenkarte, IT Uzmanı Vizesi ve daha fazlası."
+        description="Hangi Almanya vizesine başvurman gerektiğini 10-13 soruyla öğren: EU Mavi Kart, Fachkräftevisa, Chancenkarte, BT Uzmanı Vizesi ve daha fazlası."
         url={pageUrl}
       />
       <BreadcrumbJsonLd

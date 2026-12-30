@@ -20,17 +20,17 @@ const FAQ_ITEMS = [
   {
     question: 'Almanya vatandaşlık testi deneme sınavı nasıl çalışır?',
     answer:
-      'Deneme sınavı, gerçek Einbürgerungstest (vatandaşlık testi) formatını yansıtır: 33 çoktan seçmeli soru sunulur, her soruda 4 seçenek bulunur ve yalnızca 1 doğru cevap vardır. Sınav tamamlandığında kaç soruyu doğru yanıtladığınız ve hangi sorularda hata yaptığınız gösterilir. Böylece eksik konularınızı tespit ederek gerçek sınava daha hazırlıklı girebilirsiniz.',
+      'Deneme sınavı, gerçek Einbürgerungstest (vatandaşlık testi) formatını yansıtır: 33 çoktan seçmeli soru sunulur, her soruda 4 seçenek bulunur ve yalnızca 1 doğru cevap vardır. Sınav bitince kaç soruyu doğru yanıtladığın ve hangi sorularda hata yaptığın gösterilir. Böylece eksik konularını görüp gerçek sınava daha hazırlıklı girebilirsin.',
   },
   {
     question: 'Gerçek Einbürgerungstest\'te kaç soru var ve kaç doğru gerekir?',
     answer:
-      'Gerçek Einbürgerungstest 33 sorudan oluşur; bunların 30 tanesi Almanya genelini kapsayan ortak sorular, 3 tanesi ise başvuruyu yaptığınız eyalete özgü sorulardır. Sınavı geçmek için en az 17 soruyu doğru yanıtlamanız gerekir; bu da yaklaşık %51 başarı oranına karşılık gelir.',
+      'Gerçek Einbürgerungstest 33 sorudan oluşur; bunların 30 tanesi Almanya genelini kapsayan ortak sorular, 3 tanesi ise başvuruyu yaptığın eyalete özgü sorulardır. Sınavı geçmek için en az 17 soruyu doğru yanıtlaman gerekir; bu da yaklaşık %51 başarı oranına karşılık gelir.',
   },
   {
     question: 'Vatandaşlık testi hangi konuları kapsar?',
     answer:
-      'Sınav üç ana başlık altında sorular içerir: Almanya\'nın demokratik düzeni, temel haklar ve anayasa (Grundgesetz); Almanya\'nın tarihi ve toplumsal yapısı; ve başvurduğunuz federal eyalete ait yerel tarih, kültür ve siyaset. Sorular Almanca olup günlük hayatta kullanılan sade bir dil düzeyindedir.',
+      'Sınav üç ana başlık altında sorular içerir: Almanya\'nın demokratik düzeni, temel haklar ve anayasa (Grundgesetz); Almanya\'nın tarihi ve toplumsal yapısı; ve başvurduğun federal eyalete ait yerel tarih, kültür ve siyaset. Sorular Almanca olup günlük hayatta kullanılan sade bir dil düzeyindedir.',
   },
   {
     question: 'Bu deneme sınavı ücretsiz mi ve resmî bağlantısı var mı?',
@@ -47,7 +47,7 @@ const HOW_IT_WORKS = [
 ];
 
 const WHY_TEXT =
-  "Almanya vatandaşlığı için başvuru yapacaksanız Einbürgerungstest'i geçmek zorundasınız. Sınav, Bundesamt für Migration und Flüchtlinge (BAMF) tarafından hazırlanan 310 soruluk havuzdan rastgele seçilen 33 sorudan oluşur ve en az 17 doğru yanıt gereklidir. Bu araç, resmi soru havuzunu kullanarak gerçek sınav formatında pratik yapmanızı sağlar. Tüm sorular, eyalet sorularıyla ya da gerçek sınav simülasyonuyla çalışabilirsiniz; anlık geri bildirim ve sonuç özeti ile hangi konuları pekiştirmeniz gerektiğini hızla görebilirsiniz.";
+  "Almanya vatandaşlığına başvuracaksan Einbürgerungstest'i geçmen gerekir. Sınav, Bundesamt für Migration und Flüchtlinge (BAMF) tarafından hazırlanan 310 soruluk havuzdan rastgele seçilen 33 sorudan oluşur ve en az 17 doğru yanıt gereklidir. Bu araç, resmî soru havuzuyla gerçek sınav formatında pratik yapmanı sağlar. Tüm sorularla, eyalet sorularıyla ya da gerçek sınav simülasyonuyla çalışabilir; anlık geri bildirim ve sonuç özetiyle hangi konuları pekiştirmen gerektiğini hızla görebilirsin.";
 
 const HERO_STATS = [
   { value: '33', label: 'soru (gerçek deneme)' },

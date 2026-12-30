@@ -34,12 +34,12 @@ function getErrorMessage(error: unknown): string {
   if (error instanceof Error) {
     const msg = error.message.toLowerCase();
     if (msg.includes('invalid login credentials')) return 'E-posta veya şifre hatalı.';
-    if (msg.includes('user already registered')) return 'Bu e-posta ile zaten bir hesap var. Giriş yapmayı deneyin.';
+    if (msg.includes('user already registered')) return 'Bu e-posta ile zaten bir hesap var. Giriş yapmayı dene.';
     if (msg.includes('password should be at least')) return 'Şifre en az 6 karakter olmalı.';
-    if (msg.includes('email not confirmed')) return 'E-posta adresiniz henüz doğrulanmamış. Gelen kutunuzu kontrol edin.';
+    if (msg.includes('email not confirmed')) return 'E-posta adresin henüz doğrulanmamış. Gelen kutunu kontrol et.';
     return error.message;
   }
-  return 'Beklenmeyen bir hata oluştu. Lütfen tekrar deneyin.';
+  return 'Beklenmeyen bir hata oluştu. Lütfen tekrar dene.';
 }
 
 export default function GirisClient({ next, initialMode = 'login' }: GirisClientProps) {
@@ -87,7 +87,7 @@ export default function GirisClient({ next, initialMode = 'login' }: GirisClient
 
       // If email confirmation is required, no active session is returned.
       if (!data.session) {
-        setInfo('Kaydınız alındı! Hesabınızı etkinleştirmek için e-postanıza gönderdiğimiz doğrulama bağlantısına tıklayın.');
+        setInfo('Kaydın alındı. Hesabını etkinleştirmek için e-postana gönderdiğimiz doğrulama bağlantısına tıkla.');
       } else {
         router.push(next);
         router.refresh();
@@ -122,7 +122,7 @@ export default function GirisClient({ next, initialMode = 'login' }: GirisClient
     <AuthSplitLayout
       tone="light"
       title={mode === 'login' ? 'Üye Girişi' : 'Ücretsiz Üye Ol'}
-      subtitle={`Almanya101 araçlarını kullanmak için ${mode === 'login' ? 'giriş yapın' : 'ücretsiz hesap oluşturun'}.`}
+      subtitle={`Almanya101 araçlarını kullanmak için ${mode === 'login' ? 'giriş yap' : 'ücretsiz hesap oluştur'}.`}
       heroSubtitle="Maaş hesaplama, vize seçimi, şehir uyumu ve daha fazlası: ücretsiz hesabınla hepsine eriş."
     >
       {/* Mode toggle */}
@@ -206,7 +206,7 @@ export default function GirisClient({ next, initialMode = 'login' }: GirisClient
       </form>
 
       <p className="mt-6 text-center text-xs leading-relaxed text-muted">
-        Üyelik tamamen ücretsizdir. Devam ederek kullanım şartlarını kabul etmiş olursunuz.
+        Üyelik tamamen ücretsizdir. Devam ederek kullanım şartlarını kabul etmiş olursun.
       </p>
     </AuthSplitLayout>
   );

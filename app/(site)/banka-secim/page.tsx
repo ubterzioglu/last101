@@ -8,7 +8,7 @@ import { BANKS, QUESTIONS } from './data';
 import { SITE_URL } from '@/lib/utils/constants';
 
 export const metadata = createMetadata({
-  title: 'Banka Seçim Aracı',
+  title: "Almanya'da Banka Seçimi: Sana Uygun Hesap Türünü Bul",
   description: 'Almanya için sana en uygun bankayı 20 soruda bul: dijital banka, direkt banka, şubeli yerel banka veya yatırım odaklı seçenekler.',
   path: '/banka-secim',
 });

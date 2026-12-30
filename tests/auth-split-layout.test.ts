@@ -99,7 +99,7 @@ describe('AuthSplitLayout default (dark) tone for admin and the author panel', (
       </span>Kişisel planlama ve karar destek</li>
       </ul>
       </div>
-      <div class="relative p-10 text-xs text-white/45">© almanya101 — Almanya&#x27;da yaşayan Türkler için.</div>
+      <div class="relative p-10 text-xs text-white/45">© almanya101 · Almanya&#x27;da yaşayan Türkler için.</div>
       </aside>
       <div class="flex min-h-screen items-center justify-center px-4 py-12 sm:px-8">
       <div class="w-full max-w-md">

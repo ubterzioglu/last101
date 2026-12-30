@@ -73,7 +73,7 @@ export default async function BlogPage() {
         breadcrumb={[{ label: 'Ana Sayfa', href: '/' }, { label: 'Blog' }]}
         eyebrow="Köşe yazıları"
         title={BLOG_TITLE}
-        description="Almanya’da yaşayan ve Almanya’yı yakından bilen yazarların köşe yazıları. Haberler ve rehberler için aşağıdaki ilgili merkezlere göz atabilirsiniz."
+        description="Almanya’da yaşayan ve Almanya’yı yakından bilen yazarların köşe yazıları. Haberler ve rehberler için aşağıdaki bağlantılara göz atabilirsin."
         stats={[
           { value: String(authors.length), label: 'yazar' },
           { value: String(posts.length), label: 'yazı' },
@@ -93,7 +93,7 @@ export default async function BlogPage() {
           <SectionHeader
             id="blog-yazarlar"
             title="Köşe yazarları"
-            description="Öne çıkan yazarların sayfalarına buradan ulaşabilirsiniz."
+            description="Öne çıkan yazarların sayfalarına buradan ulaşabilirsin."
           />
           <div className="mt-10 grid grid-cols-2 gap-[22px] md:grid-cols-3 lg:grid-cols-5">
             {authors.map((author) => (
@@ -114,7 +114,7 @@ export default async function BlogPage() {
             <EmptyState
               as="h3"
               title="Henüz yayınlanmış köşe yazısı yok."
-              description="Yeni bir yazı yayınlandığında burada listelenecek. Bu sırada haberlere ve rehberlere göz atabilirsiniz."
+              description="Yeni bir yazı yayınlandığında burada listelenecek. Bu sırada haberlere ve rehberlere göz atabilirsin."
             />
           ) : (
             <ul className="grid gap-[22px] sm:grid-cols-2 lg:grid-cols-3">

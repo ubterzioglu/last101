@@ -9,7 +9,7 @@ import { CONTACT_CHANNELS } from '@/constants/contact-channels';
 
 export const metadata = createMetadata({
   title: 'İletişim',
-  description: 'almanya101 ile iletişime geçin. Sosyal medya hesaplarımız üzerinden bize ulaşabilirsiniz.',
+  description: 'almanya101 ile iletişime geç: e-posta, telefon, WhatsApp, Telegram ve sosyal medya. Konu önerisi ve düzeltme bildirimleri de buradan.',
   path: '/iletisim',
 });
 
@@ -24,13 +24,13 @@ export default function IletisimPage() {
     <>
       <PageHead
         eyebrow="İletişim"
-        title="Bize Nasıl "
-        accent="Ulaşabilirsiniz?"
-        description="Aşağıdaki platformlar üzerinden bizi takip edebilir ve iletişime geçebilirsiniz."
+        title="Bize nasıl "
+        accent="ulaşırsın?"
+        description="E-posta, telefon, WhatsApp, Telegram veya sosyal medya: sana en kolay gelen kanaldan yaz. Konu önerileri ve düzeltme bildirimleri de bu kanallardan bize ulaşır."
       />
 
       <Section aria-labelledby="iletisim-kanallari">
-        <SectionHeader id="iletisim-kanallari" title="Sosyal Medya Kanallarımız" />
+        <SectionHeader id="iletisim-kanallari" title="İletişim kanallarımız" />
         <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {CONTACT_CHANNELS.map((channel) => (
             <li key={channel.id}>
@@ -42,7 +42,7 @@ export default function IletisimPage() {
 
       {WHATSAPP_HREF ? (
         <CtaRow
-          title="Almanya101 Topluluğuna Nasıl Katılabilirsiniz?"
+          title="almanya101 topluluğuna nasıl katılırsın?"
           description="Almanya'da yaşamı daha hızlı çözmek isteyenler için topluluk; tavsiye, deneyim ve yönlendirme akışını hızlandırır."
           action={
             <a href={WHATSAPP_HREF} target="_blank" rel="noopener noreferrer" className={EXTERNAL_CTA_CLASS}>
