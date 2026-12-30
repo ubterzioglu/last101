@@ -16,6 +16,8 @@ export default async function FounderSurveyPage({
   const params = await searchParams;
   const founderParam = params?.founder;
   const founderId = Array.isArray(founderParam) ? founderParam[0] || '' : founderParam || '';
+  const tokenParam = params?.token;
+  const token = Array.isArray(tokenParam) ? tokenParam[0] || '' : tokenParam || '';
 
-  return <FounderSurveyClient founderId={founderId} />;
+  return <FounderSurveyClient founderId={founderId} token={token} />;
 }

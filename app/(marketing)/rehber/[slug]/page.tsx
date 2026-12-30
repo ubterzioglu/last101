@@ -20,7 +20,12 @@ interface RehberArticleDetailPageProps {
   }>;
 }
 
-export const dynamic = 'force-dynamic';
+// ISR: rendered on first visit and cached; rehber writes call revalidatePublicRehber().
+export const revalidate = 600;
+
+export function generateStaticParams(): Array<{ slug: string }> {
+  return [];
+}
 
 export async function generateMetadata({ params }: RehberArticleDetailPageProps) {
   const { slug } = await params;

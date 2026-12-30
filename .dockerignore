@@ -12,3 +12,11 @@ node_modules
 .kilo
 .kilocode
 .playwright-mcp
+.claude
+.superpowers
+e2e
+playwright-report
+test-results
+coverage
+*.log
+tsconfig.tsbuildinfo

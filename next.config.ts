@@ -1,12 +1,13 @@
 import type { NextConfig } from 'next';
 import { buildRedirects } from './lib/seo/redirects';
+import { removedDevuserRedirects } from './lib/seo/devuser-legacy-redirects';
 
 const supabaseUrl = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').replace(/\/+$/, '');
 
-// Analitik betikleri yalnızca açık izin sonrası yüklendiği için CSP'de de
-// yalnızca izinli kaynaklar listelenir. Politika önce Report-Only olarak
-// izlenir; canlıda ihlal raporu görülmediğinde zorunlu mod'a alınmalıdır
-// (bkz. docs/plans/site-audit-2026-10-24.md bölüm 4.2).
+// CSP zorunlu modda. İhlaller /api/csp-report'a raporlanır (sunucu loguna yazılır).
+// script-src'de 'unsafe-inline' Next.js'in satır içi hydration betikleri için kalır:
+// nonce tabanlı CSP her sayfayı dinamik render'a zorlar ve ISR önbelleğini kapatır.
+// Yeni bir üçüncü taraf kaynak eklerken ilgili direktife ekleyin.
 const cspDirectives: Record<string, string[]> = {
   'default-src': ["'self'"],
   'script-src': [
@@ -29,6 +30,7 @@ const cspDirectives: Record<string, string[]> = {
     'https://*.google-analytics.com',
     'https://*.analytics.google.com',
     'https://www.googletagmanager.com',
+    'https://*.doubleclick.net',
     'https://almanya101de.goatcounter.com',
     'https://www.clarity.ms',
     'https://*.clarity.ms',
@@ -38,16 +40,22 @@ const cspDirectives: Record<string, string[]> = {
   'base-uri': ["'self'"],
   'form-action': ["'self'"],
   'frame-ancestors': ["'self'"],
+  'upgrade-insecure-requests': [],
+  'report-uri': ['/api/csp-report'],
+  'report-to': ['csp-endpoint'],
 };
 
 const contentSecurityPolicy = Object.entries(cspDirectives)
-  .map(([directive, sources]) => `${directive} ${sources.join(' ')}`)
+  .map(([directive, sources]) => [directive, ...sources].join(' '))
   .join('; ');
+
+const reportingEndpoints = 'csp-endpoint="/api/csp-report"';
 
 const nextConfig: NextConfig = {
   async redirects() {
     // Sıra önemli: yazi-dizisi www kuralları wwwRedirect'ten önce gelmeli (tek sıçrama).
-    return buildRedirects();
+    // Kaldırılan DevUser sayfaları ana tablodan önce gelir; eski .html adresleri de tek sıçramada biter.
+    return [...removedDevuserRedirects, ...buildRedirects()];
   },
 
   async headers() {
@@ -63,7 +71,8 @@ const nextConfig: NextConfig = {
           // preload bilinçli olarak kapalı; önce canlı davranış doğrulanmalı.
           { key: 'Strict-Transport-Security', value: 'max-age=31536000; includeSubDomains' },
           { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), browsing-topics=()' },
-          { key: 'Content-Security-Policy-Report-Only', value: contentSecurityPolicy },
+          { key: 'Content-Security-Policy', value: contentSecurityPolicy },
+          { key: 'Reporting-Endpoints', value: reportingEndpoints },
         ],
       },
       {
@@ -75,7 +84,7 @@ const nextConfig: NextConfig = {
       },
       {
         // Kök dizindeki sürümsüz statik dosyalar: orta vadeli cache + SWR
-          source: '/:file(almanya101\\.png|almanya101header\\.png|almanya101header\\.webp|yeniherologo\\.png|yeniherologo\\.avif|icon-192\\.png|icon-512\\.png|apple-touch-icon\\.png|favicon\\.ico|og\\.png)',
+          source: '/:file(almanya101\\.png|almanya101header\\.png|icon-192\\.png|icon-512\\.png|apple-touch-icon\\.png|favicon\\.ico|og\\.png)',
         headers: [
           { key: 'Cache-Control', value: 'public, max-age=604800, stale-while-revalidate=2592000' },
         ],

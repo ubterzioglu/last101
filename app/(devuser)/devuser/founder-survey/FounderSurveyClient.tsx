@@ -212,7 +212,7 @@ interface FounderSurveyPayload {
   } | null;
 }
 
-export function FounderSurveyClient({ founderId }: { founderId: string }) {
+export function FounderSurveyClient({ founderId, token }: { founderId: string; token: string }) {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [statusMsg, setStatusMsg] = useState('');
@@ -238,7 +238,9 @@ export function FounderSurveyClient({ founderId }: { founderId: string }) {
     setErrorMsg('');
 
     try {
-      const response = await fetch(`/api/founder-event-slots?founder=${encodeURIComponent(founderId)}`);
+      const response = await fetch(
+        `/api/founder-event-slots?founder=${encodeURIComponent(founderId)}&token=${encodeURIComponent(token)}`
+      );
       const result = await response.json().catch(() => ({}));
 
       if (!response.ok) {
@@ -253,7 +255,7 @@ export function FounderSurveyClient({ founderId }: { founderId: string }) {
     } finally {
       setLoading(false);
     }
-  }, [founderId]);
+  }, [founderId, token]);
 
   useEffect(() => {
     void loadSurveyData();
@@ -293,6 +295,7 @@ export function FounderSurveyClient({ founderId }: { founderId: string }) {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             founder_submission_id: payload.founder.id,
+            token,
             selected_slot_ids: selectedSlotIds,
           }),
         });
@@ -310,7 +313,7 @@ export function FounderSurveyClient({ founderId }: { founderId: string }) {
         setSubmitting(false);
       }
     },
-    [loadSurveyData, payload, selectedSlotIds, showStatus]
+    [loadSurveyData, payload, selectedSlotIds, showStatus, token]
   );
 
   return (

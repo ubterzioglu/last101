@@ -9,13 +9,14 @@ import { getFeaturedNewsArticle, getPublishedNewsFeed } from '@/lib/public-news'
 import { SITE_URL } from '@/lib/utils/constants';
 
 export const metadata = createMetadata({
-  title: 'Haberler',
+  title: "Almanya Haberleri: Almanya'daki Türkler İçin Güncel Gelişmeler",
   description:
     "Almanya, Türkiye, Avrupa ve dünyadan güncel haberler; Almanya'daki Türk topluluğunu ilgilendiren gelişmeler, siyaset, ekonomi ve yaşam başlıkları tek akışta.",
   path: '/haberler',
 });
 
-export const dynamic = 'force-dynamic';
+// ISR: news writes call revalidatePublicNews(); 5 minutes covers direct ingestion writes.
+export const revalidate = 300;
 
 export default async function HaberlerPage() {
   const heroArticle = await getFeaturedNewsArticle();
@@ -28,7 +29,7 @@ export default async function HaberlerPage() {
   return (
     <>
       <WebPageJsonLd
-        title="Haberler"
+        title="Almanya Haberleri"
         description="Almanya, Türkiye, Avrupa ve dünyadan güncel haberler; Almanya'daki Türk topluluğunu ilgilendiren gelişmeler tek akışta."
         url={pageUrl}
       />
@@ -41,9 +42,9 @@ export default async function HaberlerPage() {
 
       <PageHead
         breadcrumb={[{ label: 'Ana Sayfa', href: '/' }, { label: 'Haberler' }]}
-        eyebrow="Almanya101 Haber Merkezi"
-        title="Haberler"
-        description="Almanya, Avrupa ve Dünya'dan güncel haberler ve gelişmeler."
+        eyebrow="Haberler"
+        title="Almanya haberleri"
+        description="Almanya'daki Türkleri ilgilendiren gelişmeler: vize ve oturum, çalışma hayatı, ekonomi ve günlük yaşam. Her haber yayından önce editörümüz tarafından incelenir ve kaynağıyla birlikte verilir."
       />
 
       <Section>

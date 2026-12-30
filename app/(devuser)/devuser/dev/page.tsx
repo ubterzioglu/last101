@@ -236,22 +236,6 @@ export default function DevPage() {
             <p>bir sonraki etkinliklerde tartışmak üzere konu öner!</p>
           </Link>
 
-          <Link href="/devuser/tavla" className="dev-action-card">
-            <div className="dev-card-image-wrap">
-              <Image src="https://images.unsplash.com/photo-1606167668584-78701c57f13d?w=600&auto=format&fit=crop" alt="tournament" fill style={{ objectFit: 'cover' }} unoptimized />
-            </div>
-            <h3>turnuva</h3>
-            <p>1. tavla turnuvasına katıl, şampiyon ol ve ödülü kazan!</p>
-          </Link>
-
-          <Link href="/devuser/vct" className="dev-action-card accent">
-            <div className="dev-card-image-wrap">
-              <Image src="https://images.unsplash.com/photo-1504384308090-c894fdcc538d?w=600&auto=format&fit=crop" alt="vibecoding" fill style={{ objectFit: 'cover' }} unoptimized />
-            </div>
-            <h3>vibecoding tournament</h3>
-            <p>takımını kur, vibe coding yap ve ödülü kazan!</p>
-          </Link>
-
           <Link href="/devuser/promote" className="dev-action-card">
             <div className="dev-card-image-wrap">
               <Image src="https://images.unsplash.com/photo-1556761175-5973dc0f32e7?w=600&auto=format&fit=crop" alt="promote" fill style={{ objectFit: 'cover' }} unoptimized />
@@ -268,13 +252,6 @@ export default function DevPage() {
             <p>cv'ni whatsapp'tan gönder, linkedin profilini bırak ve admin onaylı sıraya gir.</p>
           </Link>
 
-          <Link href="/devuser/typing" className="dev-action-card secondary">
-            <div className="dev-card-image-wrap">
-              <Image src="https://images.unsplash.com/photo-1587829741301-dc798b83add3?w=600&auto=format&fit=crop" alt="typing" fill style={{ objectFit: 'cover' }} unoptimized />
-            </div>
-            <h3>klavye hız yarışması</h3>
-            <p>klavyende ne kadar hızlısın? yarış ve ödülü kazan!</p>
-          </Link>
         </div>
 
         <div className="mt-8 flex justify-center">

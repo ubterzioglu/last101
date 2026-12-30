@@ -1,33 +1,48 @@
 import { ToolHero } from '@/components/tools/ToolHero';
 import { ToolInfoBand } from '@/components/tools/ToolInfoBand';
-import { Holiday, TR_HOLIDAY_TIPS } from '@/constants/holidays/tr-2026';
+import {
+  HOLIDAY_YEARS,
+  TR_HOLIDAYS_BY_YEAR,
+  TR_HOLIDAY_REVIEW,
+  TR_TIPS_BY_YEAR,
+  type HolidayYear,
+} from '@/constants/holidays';
 import { HolidayReference } from './holiday-reference';
 import { TurkeyHolidayTool } from './turkey-holiday-tool';
 
 interface HolidayCalculatorProps {
-  country: 'turkiye' | 'almanya';
-  title: string;
-  description: string;
-  holidays: Holiday[];
-  tips: typeof TR_HOLIDAY_TIPS;
+  year: HolidayYear;
 }
 
 const HOW_IT_WORKS = [
   'Hafta sonları ve resmî tatiller otomatik düşülür.',
   'Arefeler yarım gün sayılır.',
-  'Bu sürüm sadece TR 2026 içindir.',
+  `Takvimde ${HOLIDAY_YEARS.join(' ve ')} resmî tatilleri bulunur; aralık yılbaşını aşabilir.`,
 ];
 
 const WHY_TEXT =
   "Türkiye'nin resmi tatil takvimine göre yıllık izin planlamanı optimize etmek artık çok daha kolay. Hangi tatil günlerinin pazartesi ya da cumaya denk geldiğini, kaç gün izin ekleyerek kaç günlük kesintisiz tatil yapabileceğini tek bakışta görürsün. Bu araç, seçtiğin tarih aralığındaki tüm resmi tatilleri listeler, hafta sonu ve iş günü dağılımını hesaplar ve gerçekte kaç gün izin kullanman gerektiğini net biçimde ortaya koyar. Hem yakınlarınla tatil planlarken hem de şirkete izin bildirimi hazırlarken işe yarar.";
 
+/** Page title for a year; shared with the page metadata. */
+export function turkeyHolidayTitle(year: HolidayYear): string {
+  return `Türkiye ${year} Tatil Hesaplayıcı`;
+}
+
+/** Meta description for a year. */
+export function turkeyHolidayDescription(year: HolidayYear): string {
+  return `Türkiye ${year} tatillerine göre seçtiğin tarih aralığında toplam tatil gününü, izinden giden günleri, hafta sonunu ve iş gününe denk gelen resmî tatilleri hesapla.`;
+}
+
 /** Turkey holiday planner page body: hero, calculator, holiday list and tips, info band. */
-export function HolidayCalculator({ title, description, holidays, tips }: HolidayCalculatorProps) {
+export function HolidayCalculator({ year }: HolidayCalculatorProps) {
+  const holidays = TR_HOLIDAYS_BY_YEAR[year];
+  const tips = TR_TIPS_BY_YEAR[year];
+
   return (
     <>
       <ToolHero
-        title={title}
-        intro={description}
+        title={turkeyHolidayTitle(year)}
+        intro="Tarih aralığını seç, sistem toplam tatili ve izinden giden günleri hesaplasın."
         stats={[
           { value: String(holidays.length), label: 'resmî tatil' },
           { value: String(tips.length), label: 'tatil tüyosu' },
@@ -36,8 +51,8 @@ export function HolidayCalculator({ title, description, holidays, tips }: Holida
         howItWorksTitle="Nasıl Çalışır?"
         howItWorks={HOW_IT_WORKS}
       />
-      <TurkeyHolidayTool />
-      <HolidayReference holidays={holidays} tips={tips} />
+      <TurkeyHolidayTool year={year} />
+      <HolidayReference year={year} holidays={holidays} tips={tips} review={TR_HOLIDAY_REVIEW[year]} />
       <ToolInfoBand why={WHY_TEXT} />
     </>
   );

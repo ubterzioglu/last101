@@ -1,7 +1,10 @@
+import { SALARY_PARAMS, type SalaryYear } from '@/lib/salary/parameters';
 import type { SalaryInput } from '@/lib/salary/types';
 
-/** Form values of the salary calculator (defaults unchanged from the original client). */
+/** Form values of the salary calculator. */
 export interface MaasFormState {
+  /** Calculation year (parameter set). */
+  year: SalaryYear;
   amount: number;
   period: 'monthly' | 'yearly';
   type: 'gross' | 'net';
@@ -27,7 +30,15 @@ export interface MaasFormState {
   carCommuteDays: number;
 }
 
-export const INITIAL_MAAS_FORM: MaasFormState = {
+/**
+ * Default form for the given year. The KV Zusatzbeitrag starts at the official
+ * average of that year (2026 and 2027: 2,9 %, BMG).
+ */
+export function createInitialMaasForm(year: SalaryYear): MaasFormState {
+  return { ...BASE_FORM, year, kvZusatz: SALARY_PARAMS[year].social.kvAverageZusatz };
+}
+
+const BASE_FORM: Omit<MaasFormState, 'year'> = {
   amount: 5000,
   period: 'monthly',
   type: 'gross',
@@ -41,7 +52,7 @@ export const INITIAL_MAAS_FORM: MaasFormState = {
   childAllowance: 0,
   insuranceType: 'gkv',
   kvBase: 14.6,
-  kvZusatz: 2.5,
+  kvZusatz: 2.9,
   pkvPremium: 0,
   ppvPremium: 0,
   hasCompanyCar: false,
@@ -53,11 +64,15 @@ export const INITIAL_MAAS_FORM: MaasFormState = {
   carCommuteDays: 15,
 };
 
+/** Fixed-year default (tests and fallbacks); the page passes the current year to the client. */
+export const INITIAL_MAAS_FORM: MaasFormState = createInitialMaasForm(2027);
+
 export type MaasFieldUpdater = <K extends keyof MaasFormState>(key: K, value: MaasFormState[K]) => void;
 
-/** Maps form values to the calculator input exactly like the original client did. */
+/** Maps form values to the calculator input. */
 export function toSalaryInput(form: MaasFormState): SalaryInput {
   return {
+    year: form.year,
     amount: form.amount,
     period: form.period,
     type: form.type,

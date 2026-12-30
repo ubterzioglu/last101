@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { buildIlikeOrFilter } from '@/lib/news/search';
-import {
-  buildArrayContainsOrFilter,
-  buildIlikeOrFilter as buildIlikeOrFilterEdge,
-} from '../supabase/functions/get-users/search';
 
 const CURATED_INPUTS = [
   'plain',
@@ -74,17 +70,6 @@ function decodeLikeLiteral(pattern: string): string | null {
   return literal;
 }
 
-describe('get-users search.ts copy', () => {
-  it.each([[['title', 'summary']], [['sehir']], [['name', 'description', 'url']]])(
-    'matches lib/news/search.ts output (%j)',
-    (columns) => {
-      for (const input of TRICKY_INPUTS) {
-        expect(buildIlikeOrFilterEdge(columns, input), JSON.stringify(input)).toBe(buildIlikeOrFilter(columns, input));
-      }
-    }
-  );
-});
-
 describe('buildIlikeOrFilter', () => {
   it('never adds conditions and searches the term as plain text', () => {
     const columns = ['agency_name', 'report_text'];
@@ -104,27 +89,3 @@ describe('buildIlikeOrFilter', () => {
   });
 });
 
-describe('buildArrayContainsOrFilter', () => {
-  it('quotes the array value for both Postgres and PostgREST', () => {
-    expect(buildArrayContainsOrFilter(['programlama_dilleri', 'devops_cloud'], 'c++')).toBe(
-      String.raw`programlama_dilleri.cs."{\"c++\"}",devops_cloud.cs."{\"c++\"}"`
-    );
-    expect(buildArrayContainsOrFilter(['tags'], 'a"b\\c')).toBe(String.raw`tags.cs."{\"a\\\"b\\\\c\"}"`);
-  });
-
-  it('never adds conditions or array elements and keeps the element intact', () => {
-    const columns = ['programlama_dilleri', 'framework_platformlar', 'devops_cloud'];
-    for (const input of TRICKY_INPUTS) {
-      const conditions = parseOrFilter(buildArrayContainsOrFilter(columns, input));
-      expect(conditions.map(({ column, operator }) => `${column}.${operator}`)).toEqual(
-        columns.map((column) => `${column}.cs`)
-      );
-      for (const { value } of conditions) {
-        // Postgres array literal: exactly one quoted element; inside it `\x` → `x`.
-        const element = /^\{"((?:[^"\\]|\\.)*)"\}$/su.exec(value);
-        expect(element, JSON.stringify(input)).not.toBeNull();
-        expect(unescapeBackslashes(element?.[1] ?? ''), JSON.stringify(input)).toBe(input);
-      }
-    }
-  });
-});

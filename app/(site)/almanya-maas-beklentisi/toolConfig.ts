@@ -1,4 +1,5 @@
 import { calculateSalary, formatCurrency } from '@/lib/salary/calculator';
+import { getSalaryParams } from '@/lib/salary/parameters';
 import { DEFAULT_TOOL_LEGAL_NOTE, OFFICIAL_SOURCES } from '@/lib/tools/catalog';
 import { getFact, getScore } from '@/lib/tools/helpers';
 import { almanyaMaasBeklentisiQuestionnaire } from '@/lib/tools/surveys/almanya-maas-beklentisi';
@@ -149,6 +150,9 @@ const CHILD_META: Record<
   three: { hasChildren: true, childrenCount: 3, childrenUnder25Count: 3, label: 'Uc veya daha fazla cocuk' },
 };
 
+// Ortalama ek prim (Zusatzbeitrag): maaş hesaplayıcının bu yılki veri setinden (lib/salary/parameters.ts).
+const AVERAGE_KV_ZUSATZ = getSalaryParams().social.kvAverageZusatz;
+
 const INSURANCE_META: Record<
   string,
   {
@@ -164,7 +168,7 @@ const INSURANCE_META: Record<
   standard: {
     insuranceType: 'gkv',
     kvBase: 14.6,
-    kvZusatz: 2.5,
+    kvZusatz: AVERAGE_KV_ZUSATZ,
     pkvPremium: 0,
     ppvPremium: 0,
     churchTax: false,
@@ -173,7 +177,7 @@ const INSURANCE_META: Record<
   church: {
     insuranceType: 'gkv',
     kvBase: 14.6,
-    kvZusatz: 2.5,
+    kvZusatz: AVERAGE_KV_ZUSATZ,
     pkvPremium: 0,
     ppvPremium: 0,
     churchTax: true,
@@ -182,7 +186,7 @@ const INSURANCE_META: Record<
   pkv: {
     insuranceType: 'pkv',
     kvBase: 14.6,
-    kvZusatz: 2.5,
+    kvZusatz: AVERAGE_KV_ZUSATZ,
     pkvPremium: 420,
     ppvPremium: 90,
     churchTax: false,

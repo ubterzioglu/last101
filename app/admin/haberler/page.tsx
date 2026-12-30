@@ -1,12 +1,7 @@
 import { Suspense } from 'react';
 import { NewsAdminPanel } from '@/components/admin/news/NewsAdminPanel';
 
-interface PageProps {
-  searchParams: Promise<{ tab?: string; id?: string }>;
-}
-
-export default async function AdminNewsPage({ searchParams }: PageProps) {
-  const { tab, id } = await searchParams;
+export default function AdminNewsPage() {
   return (
     <Suspense
       fallback={
@@ -15,7 +10,7 @@ export default async function AdminNewsPage({ searchParams }: PageProps) {
         </div>
       }
     >
-      <NewsAdminPanel initialTab={tab} initialPostId={id} />
+      <NewsAdminPanel />
     </Suspense>
   );
 }

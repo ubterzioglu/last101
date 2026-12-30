@@ -25,6 +25,11 @@ const NOT_SLUG_REACHABLE = new Set([
   'feed.xml',
 ]);
 
+/**
+ * New public pages whose slug still has to be added to RESERVED_AUTHOR_SLUGS in
+ * lib/admin/cornerAuthorAuth.ts (owned by the admin branch). The static page
+ * already wins over the [authorSlug] route; delete each entry once reserved.
+ */
 describe('reserved author slugs', () => {
   const appSegments = collectTopLevelSegments(APP_DIR);
 

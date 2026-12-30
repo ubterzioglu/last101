@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import { safeNextPath } from '@/lib/utils/safe-next';
 
 /**
  * OAuth (Google) and email-confirmation return handler.
@@ -12,9 +13,8 @@ export async function GET(request: NextRequest) {
   const { searchParams, origin } = request.nextUrl;
   const code = searchParams.get('code');
 
-  const rawNext = searchParams.get('next') ?? '/';
-  // Open-redirect guard: only allow internal relative paths.
-  const next = rawNext.startsWith('/') && !rawNext.startsWith('//') ? rawNext : '/';
+  // Open-redirect guard: same-origin paths only (see lib/utils/safe-next.ts).
+  const next = safeNextPath(searchParams.get('next'));
 
   if (code) {
     const supabase = await createClient();

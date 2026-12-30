@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { tryCreateServiceClient } from '@/lib/supabase/admin';
+import { publicErrorResponse } from '@/lib/api/public-error';
+import { enforceRateLimit, PUBLIC_WRITE_LIMITS } from '@/lib/security/rate-limit';
 
 function sanitizeName(value: unknown): string {
   if (typeof value !== 'string') return '';
@@ -16,6 +18,9 @@ export async function OPTIONS() {
 }
 
 export async function POST(request: NextRequest) {
+  const limited = await enforceRateLimit(request.headers, PUBLIC_WRITE_LIMITS.eventRegister);
+  if (limited) return limited;
+
   const supabase = tryCreateServiceClient();
   if (!supabase) {
     return NextResponse.json({ error: 'Service not configured' }, { status: 503 });
@@ -56,7 +61,6 @@ export async function POST(request: NextRequest) {
     if (error) throw error;
     return NextResponse.json({ ok: true, id: data?.id ?? null }, { status: 201 });
   } catch (err) {
-    console.error('cvopt-register failed:', err);
-    return NextResponse.json({ error: (err as { message?: string })?.message ?? 'Internal server error' }, { status: 500 });
+    return publicErrorResponse('cvopt-register', err, { message: 'Kayıt alınamadı.' });
   }
 }

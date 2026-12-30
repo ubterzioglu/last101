@@ -1,11 +1,14 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { adminJsonFetch } from '@/components/admin/news/api';
-import { NewsNotice } from '@/components/admin/news/NewsNotice';
+import { useUnsavedFlag } from '@/components/admin/AdminSessionContext';
+import { AdminEmptyState } from '@/components/admin/ui/AdminEmptyState';
 import { ADMIN_CONTROL_CLASS, AdminField } from '@/components/admin/ui/AdminField';
+import { AdminNotice } from '@/components/admin/ui/AdminNotice';
 import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
+import { useAdminMutation } from '@/hooks/useAdminMutation';
+import { adminErrorMessage } from '@/lib/admin/adminFetch';
 import { cn } from '@/lib/utils/cn';
 import { DEFAULT_ALLOWED_NEWS_LANGUAGES, PUBLISHABLE_NEWS_LANGUAGES, getNewsLanguageLabel } from '@/lib/news/shared';
 import type { NewsLanguage, NewsPipelineSettingsRecord } from '@/types/news';
@@ -16,117 +19,173 @@ function toggleLanguage(current: readonly NewsLanguage[], language: NewsLanguage
 }
 
 export function NewsSettingsAdminClient() {
+  const mutation = useAdminMutation();
   const [settings, setSettings] = useState<NewsPipelineSettingsRecord | null>(null);
+  const [baseline, setBaseline] = useState('');
   const [error, setError] = useState('');
-  const [message, setMessage] = useState('');
+  const [validationError, setValidationError] = useState('');
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
 
-  useEffect(() => {
-    void loadSettings();
-  }, []);
-
-  async function loadSettings() {
+  const loadSettings = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
       const payload = await adminJsonFetch<{ item: NewsPipelineSettingsRecord | null }>('/api/admin/news/settings');
       setSettings(payload.item);
-    } catch (err) {
-      setError((err as Error).message || 'Ayarlar yüklenemedi.');
+      setBaseline(JSON.stringify(payload.item));
+    } catch (loadError) {
+      setError(adminErrorMessage(loadError, 'Ayarlar yüklenemedi.'));
     } finally {
       setLoading(false);
     }
-  }
+  }, []);
+
+  useEffect(() => {
+    void loadSettings();
+  }, [loadSettings]);
+
+  const dirty = settings !== null && JSON.stringify(settings) !== baseline;
+  useUnsavedFlag('news-settings', dirty);
 
   const allowedLanguages = settings?.allowed_languages ?? DEFAULT_ALLOWED_NEWS_LANGUAGES;
 
   async function saveSettings() {
     if (!settings) return;
     if (allowedLanguages.length === 0) {
-      setError('En az bir dil seçilmelidir.');
+      setValidationError('En az bir dil seçilmelidir.');
       return;
     }
-    setSaving(true);
-    setError('');
-    setMessage('');
-    try {
-      const payload = await adminJsonFetch<{ item: NewsPipelineSettingsRecord }>('/api/admin/news/settings', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...settings, allowed_languages: allowedLanguages }),
-      });
-      setSettings(payload.item);
-      setMessage('Ayarlar kaydedildi.');
-    } catch (err) {
-      setError((err as Error).message || 'Ayarlar kaydedilemedi.');
-    } finally {
-      setSaving(false);
-    }
+    setValidationError('');
+    const payload = await mutation.run(
+      'save',
+      () =>
+        adminJsonFetch<{ item: NewsPipelineSettingsRecord }>('/api/admin/news/settings', {
+          method: 'PATCH',
+          body: { ...settings, allowed_languages: allowedLanguages },
+        }),
+      { success: 'Ayarlar kaydedildi.', errorFallback: 'Ayarlar kaydedilemedi.' },
+    );
+    if (!payload) return;
+    setSettings(payload.item);
+    setBaseline(JSON.stringify(payload.item));
   }
 
+  if (loading) {
+    return (
+      <p className="py-16 text-center text-sm text-muted" role="status">
+        Ayarlar yükleniyor...
+      </p>
+    );
+  }
+
+  if (error) {
+    return (
+      <AdminNotice
+        title="Ayarlar yüklenemedi"
+        action={
+          <Button type="button" variant="outline" size="sm" onClick={() => void loadSettings()}>
+            Tekrar dene
+          </Button>
+        }
+      >
+        {error}
+      </AdminNotice>
+    );
+  }
+
+  if (!settings) {
+    return <AdminEmptyState title="Ayar kaydı bulunamadı" description="news_pipeline_settings tablosunda kayıt yok." />;
+  }
+
+  const set = (patch: Partial<NewsPipelineSettingsRecord>) => setSettings((current) => (current ? { ...current, ...patch } : current));
+
   return (
-    <>
-      {loading ? (
-        <Card className="px-6 py-16 text-center text-sm text-muted">
-          Ayarlar yükleniyor...
-        </Card>
-      ) : settings ? (
-        <Card>
-          {message ? <NewsNotice tone="green">{message}</NewsNotice> : null}
-          {error ? <NewsNotice tone="red" className="mt-4">{error}</NewsNotice> : null}
+    <form
+      className="rounded-card border border-line bg-white p-6"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void saveSettings();
+      }}
+    >
+      {!settings.pipeline_enabled ? (
+        <AdminNotice tone="warning" title="Pipeline kapalı" className="mb-5">
+          Pipeline kapalıyken zamanlanmış ve elle başlatılan çalışmalar aday üretmez. Açmak için aşağıdaki kutuyu işaretleyip kaydet.
+        </AdminNotice>
+      ) : null}
 
-          <div className="mt-5 grid gap-4 md:grid-cols-2">
-            <Switch label="Pipeline aktif" checked={settings.pipeline_enabled} onChange={(checked) => setSettings((s) => s ? ({ ...s, pipeline_enabled: checked }) : s)} />
-            <Switch label="AI aktif" checked={settings.ai_enabled} onChange={(checked) => setSettings((s) => s ? ({ ...s, ai_enabled: checked }) : s)} />
-            <NumberField label="AI günlük limit" value={settings.ai_daily_limit} onChange={(value) => setSettings((s) => s ? ({ ...s, ai_daily_limit: value }) : s)} />
-            <NumberField label="Kaynak başına max aday" value={settings.max_items_per_source} onChange={(value) => setSettings((s) => s ? ({ ...s, max_items_per_source: value }) : s)} />
-            <NumberField label="Ham veri retention (gün)" value={settings.raw_retention_days} onChange={(value) => setSettings((s) => s ? ({ ...s, raw_retention_days: value }) : s)} />
-            <NumberField label="Run retention (gün)" value={settings.ingest_run_retention_days} onChange={(value) => setSettings((s) => s ? ({ ...s, ingest_run_retention_days: value }) : s)} />
-            <NumberField label="Rejected retention (gün)" value={settings.rejected_posts_retention_days} onChange={(value) => setSettings((s) => s ? ({ ...s, rejected_posts_retention_days: value }) : s)} />
-            <Switch label="Otomatik pending_review üret" checked={settings.auto_create_pending_review} onChange={(checked) => setSettings((s) => s ? ({ ...s, auto_create_pending_review: checked }) : s)} />
-          </div>
+      <div className="grid gap-4 md:grid-cols-2">
+        <Switch label="Pipeline aktif" checked={settings.pipeline_enabled} onChange={(checked) => set({ pipeline_enabled: checked })} />
+        <Switch label="Yapay zeka aktif" checked={settings.ai_enabled} onChange={(checked) => set({ ai_enabled: checked })} />
+        <NumberField label="Yapay zeka günlük limiti" value={settings.ai_daily_limit} onChange={(value) => set({ ai_daily_limit: value })} />
+        <NumberField label="Kaynak başına en fazla aday" value={settings.max_items_per_source} onChange={(value) => set({ max_items_per_source: value })} />
+        <NumberField label="Ham veri saklama (gün)" value={settings.raw_retention_days} onChange={(value) => set({ raw_retention_days: value })} />
+        <NumberField label="Çalışma kaydı saklama (gün)" value={settings.ingest_run_retention_days} onChange={(value) => set({ ingest_run_retention_days: value })} />
+        <NumberField label="Reddedilen haber saklama (gün)" value={settings.rejected_posts_retention_days} onChange={(value) => set({ rejected_posts_retention_days: value })} />
+        <Switch label="Adayları otomatik incelemeye al" checked={settings.auto_create_pending_review} onChange={(checked) => set({ auto_create_pending_review: checked })} />
+      </div>
 
-          <fieldset className="mt-4 rounded-card border border-line bg-band px-4 py-3">
-            <legend className="px-1 text-sm font-semibold text-ink">İzin Verilen Diller</legend>
-            <p className="text-xs text-muted">
-              Bu diller dışındaki haberler çekilirken elenir ve kuyruğa düşmez. Site Türkçe olduğu için İngilizce seçilemez.
-            </p>
-            <div className="mt-3 flex flex-wrap gap-4">
-              {PUBLISHABLE_NEWS_LANGUAGES.map((language) => (
-                <label key={language} className="flex min-h-[44px] items-center gap-2 text-sm text-ink">
-                  <input
-                    type="checkbox"
-                    className="h-4 w-4 accent-brand-700"
-                    checked={allowedLanguages.includes(language)}
-                    onChange={(e) => setSettings((s) => s ? ({ ...s, allowed_languages: toggleLanguage(allowedLanguages, language, e.target.checked) }) : s)}
-                  />
-                  {getNewsLanguageLabel(language)}
-                </label>
-              ))}
-            </div>
-          </fieldset>
+      <fieldset className="mt-4 rounded-card border border-line bg-band px-4 py-3" aria-describedby="news-languages-hint">
+        <legend className="px-1 text-sm font-semibold text-ink">İzin verilen diller</legend>
+        <p id="news-languages-hint" className="text-xs text-muted">
+          Bu diller dışındaki haberler çekilirken elenir ve kuyruğa düşmez. Site Türkçe olduğu için İngilizce seçilemez.
+        </p>
+        <div className="mt-3 flex flex-wrap gap-4">
+          {PUBLISHABLE_NEWS_LANGUAGES.map((language) => (
+            <label key={language} className="flex min-h-[44px] items-center gap-2 text-sm text-ink">
+              <input
+                type="checkbox"
+                className="h-4 w-4 accent-brand-700"
+                checked={allowedLanguages.includes(language)}
+                onChange={(e) => set({ allowed_languages: toggleLanguage(allowedLanguages, language, e.target.checked) })}
+              />
+              {getNewsLanguageLabel(language)}
+            </label>
+          ))}
+        </div>
+        {validationError ? (
+          <p role="alert" className="mt-2 text-sm font-medium text-alm-red-ink">
+            {validationError}
+          </p>
+        ) : null}
+      </fieldset>
 
-          <AdminField label="Hariç Kelimeler" className="mt-4">
-            <textarea value={settings.excluded_keywords.join('\n')} onChange={(e) => setSettings((s) => s ? ({ ...s, excluded_keywords: e.target.value.split('\n').map((item) => item.trim()).filter(Boolean) }) : s)} className={cn(ADMIN_CONTROL_CLASS, 'min-h-32 py-3')} />
-          </AdminField>
+      <KeywordField
+        key={`excluded-${baseline}`}
+        label="Hariç kelimeler"
+        initial={settings.excluded_keywords}
+        onChange={(value) => set({ excluded_keywords: value })}
+      />
+      <KeywordField
+        key={`priority-${baseline}`}
+        label="Yüksek öncelikli kelimeler"
+        initial={settings.high_priority_keywords}
+        onChange={(value) => set({ high_priority_keywords: value })}
+      />
 
-          <AdminField label="Yüksek Öncelikli Kelimeler" className="mt-4">
-            <textarea value={settings.high_priority_keywords.join('\n')} onChange={(e) => setSettings((s) => s ? ({ ...s, high_priority_keywords: e.target.value.split('\n').map((item) => item.trim()).filter(Boolean) }) : s)} className={cn(ADMIN_CONTROL_CLASS, 'min-h-32 py-3')} />
-          </AdminField>
+      <div className="mt-6 flex flex-wrap items-center gap-3">
+        <Button type="submit" disabled={mutation.isBusy('save') || !dirty}>
+          {mutation.isBusy('save') ? 'Kaydediliyor...' : 'Ayarları kaydet'}
+        </Button>
+        {dirty ? <span className="text-sm text-muted">Kaydedilmemiş değişiklikler var.</span> : null}
+      </div>
+    </form>
+  );
+}
 
-          <div className="mt-6">
-            <Button type="button" onClick={() => void saveSettings()} disabled={saving}>
-              {saving ? 'Kaydediliyor...' : 'Ayarları Kaydet'}
-            </Button>
-          </div>
-        </Card>
-      ) : (
-        <Card className="px-6 py-16 text-center text-sm text-muted">
-          Ayar kaydı bulunamadı.
-        </Card>
-      )}
-    </>
+/** One keyword per line; keeps the raw text so Enter and blank lines work while typing. */
+function KeywordField({ label, initial, onChange }: { label: string; initial: string[]; onChange: (value: string[]) => void }) {
+  const [text, setText] = useState(() => initial.join('\n'));
+  return (
+    <AdminField label={label} hint="Her satıra bir kelime." className="mt-4">
+      <textarea
+        value={text}
+        onChange={(e) => {
+          setText(e.target.value);
+          onChange(e.target.value.split('\n').map((item) => item.trim()).filter(Boolean));
+        }}
+        className={cn(ADMIN_CONTROL_CLASS, 'min-h-32 py-3')}
+      />
+    </AdminField>
   );
 }
 

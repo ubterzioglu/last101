@@ -5,7 +5,7 @@ interface AuthorPanelPageProps {
 }
 
 export const metadata = {
-  title: 'Köşe Paneli',
+  title: 'Yazar Paneli',
   robots: { index: false, follow: false },
 };
 

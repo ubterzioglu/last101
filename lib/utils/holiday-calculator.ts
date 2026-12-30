@@ -3,8 +3,8 @@
  * Source: .0old/tatiltr/app.js + .0old/tatilde/app.js
  */
 
-import { Holiday, TR_HOLIDAY_MAP, DAY_NAMES_TR } from '@/constants/holidays/tr-2026';
-import { GermanHoliday, createHolidayMap, GermanStateCode } from '@/constants/holidays/de-2026';
+import type { GermanStateCode } from '@/constants/holidays/de-2026';
+import { TR_HOLIDAY_MAP_ALL, createGermanHolidayMap } from '@/constants/holidays';
 
 // ==================== TÜRKİYE HESAPLAMALARI ====================
 
@@ -45,6 +45,15 @@ export interface WeekGroup {
   bridgeHint: boolean;
 }
 
+/**
+ * Day-at-midnight UTC copy of a date. Inputs come from `parseISODate` (UTC midnight),
+ * so the UTC getters keep the calendar day in every browser time zone.
+ */
+function toUTCDay(date: Date): Date {
+  return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
+}
+
+/** Turkish holidays of every year with data, so ranges may cross the turn of the year. */
 export function calculateTRRange(startDate: Date, endDate: Date): CalculationResult {
   const days: DayInfo[] = [];
   let totalDays = 0;
@@ -53,13 +62,13 @@ export function calculateTRRange(startDate: Date, endDate: Date): CalculationRes
   let holidayOnWorkdays = 0;
   const holidayHits: HolidayHit[] = [];
 
-  const start = new Date(Date.UTC(startDate.getFullYear(), startDate.getMonth(), startDate.getDate()));
-  const end = new Date(Date.UTC(endDate.getFullYear(), endDate.getMonth(), endDate.getDate()));
+  const start = toUTCDay(startDate);
+  const end = toUTCDay(endDate);
 
   for (let d = new Date(start); d.getTime() <= end.getTime(); d = addDaysUTC(d, 1)) {
     const iso = toISODateUTC(d);
     const weekend = isWeekendUTC(d);
-    const holiday = TR_HOLIDAY_MAP.get(iso) || null;
+    const holiday = TR_HOLIDAY_MAP_ALL.get(iso) || null;
 
     totalDays += 1;
     if (weekend) weekendDays += 1;
@@ -93,12 +102,13 @@ export function calculateTRRange(startDate: Date, endDate: Date): CalculationRes
 
 // ==================== ALMANYA HESAPLAMALARI ====================
 
+/** German holidays of one Bundesland for every year with data. */
 export function calculateDERange(
   startDate: Date, 
   endDate: Date, 
   stateCode: GermanStateCode
 ): CalculationResult {
-  const holidayMap = createHolidayMap(stateCode);
+  const holidayMap = createGermanHolidayMap(stateCode);
   
   const days: DayInfo[] = [];
   let totalDays = 0;
@@ -107,8 +117,8 @@ export function calculateDERange(
   let holidayOnWorkdays = 0;
   const holidayHits: HolidayHit[] = [];
 
-  const start = new Date(Date.UTC(startDate.getFullYear(), startDate.getMonth(), startDate.getDate()));
-  const end = new Date(Date.UTC(endDate.getFullYear(), endDate.getMonth(), endDate.getDate()));
+  const start = toUTCDay(startDate);
+  const end = toUTCDay(endDate);
 
   for (let d = new Date(start); d.getTime() <= end.getTime(); d = addDaysUTC(d, 1)) {
     const iso = toISODateUTC(d);

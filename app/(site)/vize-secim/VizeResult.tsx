@@ -6,26 +6,33 @@ import { Container } from '@/components/ui/Container';
 import { Chip } from '@/components/site/Chip';
 import { TONE_STYLES } from '@/components/site/tones';
 import { cn } from '@/lib/utils/cn';
+import { cleanVizeText } from './display';
 
 interface VizeResultProps {
   result: VisaResult;
   onReset: () => void;
   onBack: () => void;
+  /** Focus target after the last answer. */
+  focusRef?: (node: HTMLElement | null) => void;
 }
 
 const subheading = 'text-[19px] font-extrabold leading-snug tracking-[-0.02em] text-ink';
 
-export function VizeResult({ result, onReset, onBack }: VizeResultProps) {
+export function VizeResult({ result, onReset, onBack, focusRef }: VizeResultProps) {
   const tone = TONE_STYLES[result.color];
 
   return (
     <Container className="py-10 md:py-12">
       <Card variant="featured" className="md:p-8">
         <Chip tone={result.color}>Önerilen Vize Türü</Chip>
-        <h2 className="mt-3 text-[clamp(1.75rem,3vw,2.4rem)] font-extrabold leading-[1.12] tracking-[-0.04em] text-ink">
-          {result.title}
+        <h2
+          ref={focusRef}
+          tabIndex={-1}
+          className="mt-3 text-[clamp(1.75rem,3vw,2.4rem)] font-extrabold leading-[1.12] tracking-[-0.04em] text-ink focus:outline-none"
+        >
+          {cleanVizeText(result.title)}
         </h2>
-        <p className="mt-2 leading-relaxed text-muted">{result.subtitle}</p>
+        <p className="mt-2 leading-relaxed text-muted">{cleanVizeText(result.subtitle)}</p>
 
         <div className="mt-8 grid gap-8 border-t border-line pt-8 lg:grid-cols-2">
           <div>
@@ -34,7 +41,7 @@ export function VizeResult({ result, onReset, onBack }: VizeResultProps) {
               {result.requirements.map((req, i) => (
                 <li key={i} className="flex items-start gap-3 py-3 text-sm leading-relaxed text-ink">
                   <Check className={cn('mt-0.5 h-4 w-4 shrink-0', tone.text)} aria-hidden="true" />
-                  <span>{req}</span>
+                  <span>{cleanVizeText(req)}</span>
                 </li>
               ))}
             </ul>
@@ -47,7 +54,7 @@ export function VizeResult({ result, onReset, onBack }: VizeResultProps) {
                   <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-current text-xs font-bold text-brand-700">
                     {i + 1}
                   </span>
-                  <span className="pt-1">{step}</span>
+                  <span className="pt-1">{cleanVizeText(step)}</span>
                 </li>
               ))}
             </ol>
@@ -57,7 +64,7 @@ export function VizeResult({ result, onReset, onBack }: VizeResultProps) {
         {result.note && (
           <div className="mt-8 flex gap-3 rounded-tile border border-alm-yellow/20 bg-alm-yellow/5 p-4">
             <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-alm-yellow-ink" aria-hidden="true" />
-            <p className="text-sm leading-relaxed text-ink">{result.note}</p>
+            <p className="text-sm leading-relaxed text-ink">{cleanVizeText(result.note)}</p>
           </div>
         )}
 

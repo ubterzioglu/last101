@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { withAdmin } from '@/lib/admin/withAuth';
+import { adminErrorResponse, serviceNotConfiguredResponse } from '@/lib/admin/errors';
 import { isUuid, sanitizeText } from '@/lib/founder';
 import { tryCreateServiceClient } from '@/lib/supabase/admin';
 
@@ -24,7 +25,7 @@ export async function OPTIONS() {
 export const POST = withAdmin(async (request) => {
   const supabase = tryCreateServiceClient();
   if (!supabase) {
-    return NextResponse.json({ error: 'Service not configured' }, { status: 503 });
+    return serviceNotConfiguredResponse();
   }
 
   let body: Record<string, unknown>;
@@ -120,7 +121,6 @@ export const POST = withAdmin(async (request) => {
 
     return NextResponse.json({ error: 'Geçersiz işlem.' }, { status: 400 });
   } catch (error) {
-    console.error('founder-event-admin-action POST failed:', error);
-    return NextResponse.json({ error: (error as Error)?.message || 'İşlem başarısız.' }, { status: 500 });
+    return adminErrorResponse(error, 'founder-event-admin-action');
   }
 });

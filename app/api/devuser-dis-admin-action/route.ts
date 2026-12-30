@@ -1,7 +1,7 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { isAdminAuthorized } from '@/lib/admin/adminAuth';
+import { NextResponse } from 'next/server';
 import { tryCreateServiceClient } from '@/lib/supabase/admin';
-import { authFailureResponse } from '@/lib/admin/withAuth';
+import { withAdmin } from '@/lib/admin/withAuth';
+import { adminErrorResponse, serviceNotConfiguredResponse } from '@/lib/admin/errors';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 const MARKER = '[DEVUSER_DIS_V1]';
@@ -32,27 +32,24 @@ async function updateStatusWithFallback(supabase: SupabaseClient, id: string, st
   return { data: null, error: lastError || new Error('Status update failed') };
 }
 
-export async function POST(request: NextRequest) {
+export const POST = withAdmin(async (request) => {
   let body: Record<string, unknown>;
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
+    return NextResponse.json({ error: 'Geçersiz istek gövdesi.' }, { status: 400 });
   }
-  if (body === null) return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
-
-  const auth = await isAdminAuthorized(request);
-  if (!auth.ok) return authFailureResponse(auth);
+  if (body === null) return NextResponse.json({ error: 'Geçersiz istek gövdesi.' }, { status: 400 });
 
   const id = String(body.id || '').trim();
   const action = normalizeAction(body.action);
 
-  if (!id) return NextResponse.json({ error: 'id is required' }, { status: 400 });
-  if (!action) return NextResponse.json({ error: 'Invalid action' }, { status: 400 });
+  if (!id) return NextResponse.json({ error: 'Kayıt kimliği eksik.' }, { status: 400 });
+  if (!action) return NextResponse.json({ error: 'Geçersiz işlem.' }, { status: 400 });
 
   const supabase = tryCreateServiceClient();
   if (!supabase) {
-    return NextResponse.json({ error: 'Service not configured' }, { status: 503 });
+    return serviceNotConfiguredResponse();
   }
 
   try {
@@ -62,14 +59,12 @@ export async function POST(request: NextRequest) {
       .eq('id', id)
       .maybeSingle();
 
-    if (targetError) {
-      return NextResponse.json({ error: targetError.message || 'Fetch failed' }, { status: 500 });
-    }
+    if (targetError) throw targetError;
     if (!targetRow) {
-      return NextResponse.json({ error: 'Record not found' }, { status: 404 });
+      return NextResponse.json({ error: 'Kayıt bulunamadı.' }, { status: 404 });
     }
     if (!String(targetRow.message || '').startsWith(`${MARKER}\n`)) {
-      return NextResponse.json({ error: 'This record does not belong to devuser dis flow' }, { status: 400 });
+      return NextResponse.json({ error: 'Bu kayıt tartışma akışına ait değil.' }, { status: 400 });
     }
 
     if (action === 'delete') {
@@ -78,33 +73,24 @@ export async function POST(request: NextRequest) {
         .delete()
         .eq('id', id);
 
-      if (error) {
-        return NextResponse.json({ error: error.message || 'Delete failed' }, { status: 500 });
-      }
+      if (error) throw error;
 
       return NextResponse.json({ ok: true, action: 'delete', id });
     }
 
     if (action === 'pending') {
       const { data, error } = await updateStatusWithFallback(supabase, id, ['pending']);
-      if (error) {
-        const e = error as Error;
-        return NextResponse.json({ error: e.message || 'Update failed' }, { status: 500 });
-      }
+      if (error) throw error;
       return NextResponse.json({ ok: true, action: 'pending', id, status: (data as Record<string, unknown>)?.status || 'pending' });
     }
 
     const { data, error } = await updateStatusWithFallback(supabase, id, ['read', 'reviewed', 'resolved', 'approved']);
-    if (error) {
-      const e = error as Error;
-      return NextResponse.json({ error: e.message || 'Approve failed' }, { status: 500 });
-    }
+    if (error) throw error;
     return NextResponse.json({ ok: true, action: 'approve', id, status: (data as Record<string, unknown>)?.status || 'read' });
   } catch (error) {
-    console.error('devuser-dis-admin-action failed:', error);
-    return NextResponse.json({ error: 'Action failed' }, { status: 500 });
+    return adminErrorResponse(error, 'devuser-dis-admin-action');
   }
-}
+});
 
 export async function OPTIONS() {
   return new NextResponse(null, { status: 204 });

@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
 import { withAdmin } from '@/lib/admin/withAuth';
+import { revalidatePublicProviders } from '@/lib/cache/revalidate-public';
+import { adminErrorResponse } from '@/lib/admin/errors';
 import {
   buildProviderPayloadFromCandidate,
   getServiceFinderClient,
@@ -103,8 +105,9 @@ export const PATCH = withAdmin<RouteContext>(async (request, context) => {
       .eq('id', id);
     if (candErr) throw candErr;
 
+    revalidatePublicProviders();
     return NextResponse.json({ ok: true, review_status: 'published', provider_id: providerId });
   } catch (error) {
-    return NextResponse.json({ error: (error as Error).message || 'Internal server error' }, { status: 500 });
+    return adminErrorResponse(error, 'admin/service-finder/candidates/[id]');
   }
 });

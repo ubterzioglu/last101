@@ -1,6 +1,6 @@
-import Image from 'next/image';
 import { ArrowUpRight } from 'lucide-react';
 import { ContactChannelCard } from '@/components/home/ContactChannelCard';
+import { BrandLogo } from '@/components/site/BrandLogo';
 import { DarkBand } from '@/components/site/DarkBand';
 import { CONTACT_CHANNELS } from '@/constants/contact-channels';
 
@@ -22,7 +22,7 @@ function ContactCard({ whatsappHref }: HomeCommunityBandProps) {
         </a>
       ) : null}
       <h2 className="mt-8 text-2xl font-extrabold leading-snug tracking-[-0.03em] text-ink">
-        Bize Nasıl Ulaşabilirsiniz?
+        Bize nasıl ulaşırsın?
       </h2>
       <ul className="mt-5 flex flex-wrap gap-2.5">
         {CONTACT_CHANNELS.map((channel) => (
@@ -40,19 +40,12 @@ export function HomeCommunityBand({ whatsappHref }: HomeCommunityBandProps) {
   return (
     <DarkBand
       id="topluluk"
-      title="Almanya101 Topluluğuna Nasıl Katılabilirsiniz?"
+      title="almanya101 topluluğuna nasıl katılırsın?"
       description="Almanya'da yaşamı daha hızlı çözmek isteyenler için topluluk; tavsiye, deneyim ve yönlendirme akışını hızlandırır. Güncel duyurular, şehir bazlı öneriler ve yeni gelenlerin en sık yaşadığı sorunlar için ortak hafıza oluşturan bu ağ, özellikle ilk aylarında desteğe ihtiyaç duyan kullanıcılar için doğrudan fayda sağlar."
       aside={<ContactCard whatsappHref={whatsappHref} />}
     >
       {/* White-lettered mascot logo: only used on the ink band. */}
-      <Image
-        src="/yeniherologo.png"
-        alt="almanya101 logosu ve maskotu"
-        width={1160}
-        height={400}
-        sizes="360px"
-        className="h-auto w-full max-w-[360px]"
-      />
+      <BrandLogo variant="lockupLarge" alt="almanya101 logosu ve maskotu" imgClassName="h-auto w-full max-w-[360px]" />
       <h3 className="mt-8 text-[19px] font-extrabold leading-snug tracking-[-0.02em] text-white">
         Almanya&apos;da networking çoğu zaman doğru çevreye görünür olmakla başlar.
       </h3>

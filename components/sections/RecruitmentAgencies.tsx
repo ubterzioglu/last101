@@ -1,68 +1,29 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { ArrowUpRight, CircleAlert, Search } from 'lucide-react';
-import type { RecruitmentAgency } from '@/types';
 import { cn } from '@/lib/utils/cn';
 import { Chip } from '@/components/site/Chip';
 import { FilterPanel } from '@/components/site/FilterPanel';
 import type { SiteTone } from '@/components/site/tones';
 import { BrokenLinkReportModal } from '@/components/ui/BrokenLinkReportModal';
+import {
+  AGENCY_CATEGORIES,
+  AGENCY_PAGE_SIZE,
+  ALL_CATEGORIES,
+  ALL_SUB_CATEGORIES,
+  EMPTY_AGENCY_FILTERS,
+  filterAgencies,
+  subCategoryOptions,
+  type AgencyFilters,
+  type DirectoryAgency,
+} from '@/components/sections/agency-directory';
 
 interface RecruitmentAgenciesProps {
-  agencies: RecruitmentAgency[];
+  agencies: DirectoryAgency[];
 }
 
 const CAREER_PLATFORMS = 'İş ve Kariyer Platformları';
-
-const MAIN_CATEGORIES = ['Tüm Kategoriler', 'İş Bulma Ajansları', 'İngilizce İşe Alan Şirketler', CAREER_PLATFORMS];
-
-const SUB_CATEGORIES = {
-  'İş Bulma Ajansları': [
-    'Tümü',
-    'Üst Düzey Yönetici Arama',
-    'Genel İşe Alım',
-    'BT & Dijital',
-    'Teknoloji & Mühendislik',
-    'Finans & Hukuk',
-    'Sağlık & Tıp',
-    'Enerji & Mühendislik',
-    'İK Danışmanlığı',
-    'Uluslararası',
-    'Freelance & Proje',
-    'Yaratıcı & Tasarım'
-  ],
-  'İngilizce İşe Alan Şirketler': [
-    'Tümü',
-    'E-ticaret & Moda',
-    'Danışmanlık',
-    'Fintech & Finans',
-    'Yapay Zeka & Teknoloji',
-    'Dil Öğrenme',
-    'İK Yazılım',
-    'Lojistik',
-    'Sağlık & Tıp Teknolojisi',
-    'Yenilenebilir Enerji',
-    'Gıda Teknolojisi',
-    'E-öğrenim',
-    'Siber Güvenlik',
-    'Sigorta'
-  ],
-  [CAREER_PLATFORMS]: [
-    'Tümü',
-    'Genel İlan Platformları',
-    'Kamu & Resmî',
-    'IT & Yazılım',
-    'İngilizce & Relocation',
-    'Mühendislik & Enerji',
-    'Sağlık & Bakım',
-    'Zanaat (Handwerk)',
-    'Lojistik, Otel & Perakende',
-    'Öğrenci & Yeni Mezun',
-    'Akademi & Araştırma',
-    'İşveren Kariyer Sayfaları'
-  ]
-};
 
 const CATEGORY_TONES: Record<string, SiteTone> = {
   'İş Bulma Ajansları': 'blue',
@@ -74,8 +35,8 @@ const FIELD_CLASSES =
   'min-h-[48px] w-full rounded-btn border border-line bg-white px-4 text-sm text-ink transition-colors placeholder:text-muted focus:border-brand-700';
 
 interface AgencyCardProps {
-  agency: RecruitmentAgency;
-  onReport: (agency: RecruitmentAgency) => void;
+  agency: DirectoryAgency;
+  onReport: (agency: DirectoryAgency) => void;
 }
 
 /** MediaCard-like agency card: the name link covers the card; the report button sits above it. */
@@ -124,116 +85,106 @@ function AgencyCard({ agency, onReport }: AgencyCardProps) {
 }
 
 export function RecruitmentAgencies({ agencies }: RecruitmentAgenciesProps) {
-  const [searchTerm, setSearchTerm] = useState('');
-  const [selectedMainCategory, setSelectedMainCategory] = useState('Tüm Kategoriler');
-  const [selectedSubCategory, setSelectedSubCategory] = useState('Tümü');
-  const [selectedAgency, setSelectedAgency] = useState<RecruitmentAgency | null>(null);
+  const [filters, setFilters] = useState<AgencyFilters>(EMPTY_AGENCY_FILTERS);
+  const [visibleCount, setVisibleCount] = useState(AGENCY_PAGE_SIZE);
+  const [selectedAgency, setSelectedAgency] = useState<DirectoryAgency | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
 
-  const filteredAgencies = useMemo(() => {
-    return agencies.filter(agency => {
-      const matchesSearch = agency.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                          agency.description.toLowerCase().includes(searchTerm.toLowerCase());
-      const matchesMainCategory = selectedMainCategory === 'Tüm Kategoriler' ||
-                              agency.category === selectedMainCategory;
-      // Yeni kategori alt kategoriyi alanından okur; eski kayıtlar açıklama metniyle eşleşir
-      const matchesSubCategory = selectedSubCategory === 'Tümü' ||
-                              (agency.category === CAREER_PLATFORMS
-                                ? agency.subCategory === selectedSubCategory
-                                : agency.description.includes(selectedSubCategory.split(' ')[0]));
+  const filteredAgencies = useMemo(() => filterAgencies(agencies, filters), [agencies, filters]);
+  const subCategories = useMemo(() => subCategoryOptions(agencies, filters.category), [agencies, filters.category]);
+  const visibleAgencies = filteredAgencies.slice(0, visibleCount);
+  const remaining = filteredAgencies.length - visibleAgencies.length;
 
-      return matchesSearch && matchesMainCategory && matchesSubCategory;
-    });
-  }, [agencies, searchTerm, selectedMainCategory, selectedSubCategory]);
-
-  const availableSubCategories = selectedMainCategory === 'Tüm Kategoriler'
-    ? ['Tümü']
-    : SUB_CATEGORIES[selectedMainCategory as keyof typeof SUB_CATEGORIES] || ['Tümü'];
-
-  const handleMainCategoryChange = (category: string) => {
-    setSelectedMainCategory(category);
-    setSelectedSubCategory('Tümü');
+  // Every filter change starts again from the first page.
+  const updateFilters = (next: Partial<AgencyFilters>) => {
+    setFilters((current) => ({ ...current, ...next }));
+    setVisibleCount(AGENCY_PAGE_SIZE);
   };
 
-  const handleReportBrokenLink = (agency: RecruitmentAgency) => {
+  const handleReportBrokenLink = (agency: DirectoryAgency) => {
     setSelectedAgency(agency);
     setIsModalOpen(true);
-  };
-
-  const clearFilters = () => {
-    setSearchTerm('');
-    setSelectedMainCategory('Tüm Kategoriler');
-    setSelectedSubCategory('Tümü');
   };
 
   return (
     <div className="space-y-8">
       <FilterPanel>
-        <div
-          className={cn(
-            'grid gap-4',
-            selectedMainCategory !== 'Tüm Kategoriler' ? 'md:grid-cols-3' : 'md:grid-cols-2'
-          )}
-        >
+        <div className={cn('grid gap-4', filters.category !== ALL_CATEGORIES ? 'md:grid-cols-3' : 'md:grid-cols-2')}>
           <div className="relative">
             <Search aria-hidden="true" className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
             <input
-              type="text"
-              aria-label="Ajans ara"
-              placeholder="Ajans ara..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
+              type="search"
+              aria-label="Firma veya platform ara"
+              placeholder="Firma veya platform ara"
+              value={filters.search}
+              onChange={(e) => updateFilters({ search: e.target.value })}
               className={cn(FIELD_CLASSES, 'pl-10')}
             />
           </div>
 
           <select
             aria-label="Kategori"
-            value={selectedMainCategory}
-            onChange={(e) => handleMainCategoryChange(e.target.value)}
+            value={filters.category}
+            onChange={(e) => updateFilters({ category: e.target.value, subCategory: ALL_SUB_CATEGORIES })}
             className={FIELD_CLASSES}
           >
-            {MAIN_CATEGORIES.map(category => (
-              <option key={category} value={category}>{category}</option>
+            {[ALL_CATEGORIES, ...AGENCY_CATEGORIES].map((category) => (
+              <option key={category} value={category}>
+                {category}
+              </option>
             ))}
           </select>
 
-          {selectedMainCategory !== 'Tüm Kategoriler' && (
+          {filters.category !== ALL_CATEGORIES && (
             <select
               aria-label="Alt kategori"
-              value={selectedSubCategory}
-              onChange={(e) => setSelectedSubCategory(e.target.value)}
+              value={filters.subCategory}
+              onChange={(e) => updateFilters({ subCategory: e.target.value })}
               className={FIELD_CLASSES}
             >
-              {availableSubCategories.map(category => (
-                <option key={category} value={category}>{category}</option>
+              <option value={ALL_SUB_CATEGORIES}>{ALL_SUB_CATEGORIES}</option>
+              {subCategories.map(({ value, count }) => (
+                <option key={value} value={value}>
+                  {value} ({count})
+                </option>
               ))}
             </select>
           )}
         </div>
       </FilterPanel>
 
-      {/* Results Count */}
       <p className="text-sm text-muted" aria-live="polite">
-        {agencies.length} ajansdan {filteredAgencies.length} tanesi gösteriliyor
+        {filteredAgencies.length === agencies.length
+          ? `${agencies.length} kayıt`
+          : `${agencies.length} kayıttan ${filteredAgencies.length} tanesi eşleşti`}
       </p>
 
-      {/* Agencies Grid */}
       <ul className="grid gap-[22px] md:grid-cols-2 lg:grid-cols-3">
-        {filteredAgencies.map((agency, index) => (
-          <li key={agency.id || index}>
+        {visibleAgencies.map((agency) => (
+          <li key={agency.id}>
             <AgencyCard agency={agency} onReport={handleReportBrokenLink} />
           </li>
         ))}
       </ul>
 
-      {/* No Results */}
-      {filteredAgencies.length === 0 && (
-        <div className="rounded-card border border-line bg-white py-12 text-center">
-          <p className="text-muted">Aramanızla eşleşen ajans bulunamadı.</p>
+      {remaining > 0 ? (
+        <div className="flex justify-center">
           <button
             type="button"
-            onClick={clearFilters}
+            onClick={() => setVisibleCount((count) => count + AGENCY_PAGE_SIZE)}
+            className="inline-flex min-h-[44px] items-center justify-center rounded-btn border border-ink px-6 py-3 text-sm font-semibold text-ink transition-colors hover:bg-ink hover:text-white"
+          >
+            {Math.min(remaining, AGENCY_PAGE_SIZE)} kayıt daha göster ({remaining} kaldı)
+          </button>
+        </div>
+      ) : null}
+
+      {filteredAgencies.length === 0 && (
+        <div className="rounded-card border border-line bg-white py-12 text-center">
+          <p className="text-muted">Aramanla eşleşen kayıt bulunamadı.</p>
+          <button
+            type="button"
+            onClick={() => updateFilters(EMPTY_AGENCY_FILTERS)}
             className="mt-2 min-h-[44px] text-sm font-semibold text-brand-700 underline decoration-brand-700/30 underline-offset-4 hover:decoration-brand-700"
           >
             Filtreleri temizle
@@ -241,13 +192,9 @@ export function RecruitmentAgencies({ agencies }: RecruitmentAgenciesProps) {
         </div>
       )}
 
-      {/* Author Credit */}
-      <div className="border-t border-line py-8 text-center">
+      <div className="border-t border-line py-8">
         <p className="text-sm text-muted">
-          <span className="font-semibold text-ink">Almanya&apos;daki {agencies.length} İş Bulma Ajansı ve Şirket</span> · Kısa Açıklamalar
-        </p>
-        <p className="mt-1 text-xs text-muted">
-          by{' '}
+          Liste: {agencies.length} işe alım firması, şirket ve kariyer platformu, kısa açıklamalarıyla. Derleyen{' '}
           <a
             href="https://www.linkedin.com/in/ubterzioglu/"
             target="_blank"
@@ -256,6 +203,7 @@ export function RecruitmentAgencies({ agencies }: RecruitmentAgenciesProps) {
           >
             Umut Barış Terzioğlu
           </a>
+          .
         </p>
       </div>
 

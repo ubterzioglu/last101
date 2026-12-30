@@ -1,5 +1,6 @@
 import { Suspense } from 'react';
 import { createMetadata } from '@/lib/seo/metadata';
+import { safeNextPath } from '@/lib/utils/safe-next';
 import GirisClient from './GirisClient';
 
 export const metadata = createMetadata({
@@ -14,15 +15,16 @@ export const dynamic = 'force-dynamic';
 export default async function GirisPage({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string }>;
+  searchParams: Promise<{ next?: string | string[]; mod?: string | string[] }>;
 }) {
-  const { next } = await searchParams;
-  // Only allow internal relative paths as redirect targets (open-redirect guard).
-  const safeNext = next && next.startsWith('/') && !next.startsWith('//') ? next : '/';
+  const { next, mod } = await searchParams;
+  // Open-redirect guard: same-origin paths only (see lib/utils/safe-next.ts).
+  const safeNext = safeNextPath(Array.isArray(next) ? next[0] : next);
+  const initialMode = (Array.isArray(mod) ? mod[0] : mod) === 'kayit' ? 'register' : 'login';
 
   return (
     <Suspense fallback={null}>
-      <GirisClient next={safeNext} />
+      <GirisClient next={safeNext} initialMode={initialMode} />
     </Suspense>
   );
 }

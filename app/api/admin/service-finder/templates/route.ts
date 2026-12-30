@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { withAdmin } from '@/lib/admin/withAuth';
+import { adminErrorResponse } from '@/lib/admin/errors';
 import { getServiceFinderClient } from '@/lib/serviceFinder/admin';
 
 export const GET = withAdmin(async (request) => {
@@ -13,6 +14,6 @@ export const GET = withAdmin(async (request) => {
     if (error) throw error;
     return NextResponse.json({ items: data || [] });
   } catch (error) {
-    return NextResponse.json({ error: (error as Error).message || 'Internal server error' }, { status: 500 });
+    return adminErrorResponse(error, 'admin/service-finder/templates');
   }
 });

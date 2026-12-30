@@ -175,7 +175,7 @@ test.describe('Almanya Yolunu Seç Aracı', () => {
     await answerPath(page, blueCardPath);
     await expect(page.getByTestId(RESULT_CARD)).toBeVisible();
 
-    await page.getByRole('button', { name: '← Son soruya dön' }).click();
+    await page.getByRole('button', { name: 'Son soruya dön' }).click();
     await expect(page.getByTestId(QUESTION_CARD)).toContainText(
       'Şehir, rol ve başlangıç modeli konusunda ne kadar esneksin?'
     );

@@ -7,15 +7,29 @@
 | İhtiyaç | Bileşen |
 |---|---|
 | Sayfa başlığı | `AdminPageHeader` |
-| Özet sayı kartı | `AdminStatCard` |
-| Form alanı (etiket + girdi) | `AdminField`, ortak girdi sınıfı için `ADMIN_CONTROL_CLASS` |
+| Özet sayı kartı (bağlantılı veya düz) | `AdminStatCard` (`href` isteğe bağlı) |
+| Form alanı (etiket + girdi) | `AdminField` (tek kontrol alır, `htmlFor` ve `aria-describedby` ekler; önizleme `after` ile), ortak girdi sınıfı `ADMIN_CONTROL_CLASS` |
 | Liste / tablo | `AdminTable`, `AdminThead`, `AdminTh`, `AdminTr`, `AdminTd` |
+| Sayfalama ("41-60 / 312 kayıt") | `AdminPagination` |
 | Arama ve filtre satırı | `AdminFilterBar` |
 | Durum rozeti | `AdminStatusBadge` (`statusTone` ile ton eşlemesi) |
-| Boş liste | `AdminEmptyState` |
-| Onay / form penceresi | `AdminModal` |
-| Sekmeler | `AdminTabs` |
+| Boş liste (yalnızca yükleme bittikten sonra) | `AdminEmptyState` |
+| Hata, uyarı, bilgi kutusu | `AdminNotice` (`tone`: error, warning, success, info) |
+| Onay penceresi, yazarak onay, metin girişi | `useConfirm()` (`confirm`, `prompt`; `typedConfirmation: 'SIFIRLA'`) |
+| İşlem sonucu bildirimi, "Geri al" | `useAdminToast()` |
+| Serbest modal | `AdminModal` |
+| Sekmeler | `AdminTabs` + `AdminTabPanel` (aynı `idBase`; ok tuşları, Home/End) |
 | Butonlar | `components/ui/Button` (ayrı admin butonu yok) |
+
+## Veri ve oturum
+
+- Oturum: HttpOnly `a101_admin` çerezi (8 saat). Giriş yalnızca `/admin` sayfasında; `AdminLayoutShell` kapıyı bir kez çalıştırır, sayfalar ayrıca kontrol etmez.
+- İstekler: `adminFetch` (`@/lib/admin/adminFetch`). 401 gelirse giriş sayfasına `next` ile döner, 429 için Türkçe bekleme süresi, İngilizce API hataları Türkçeye çevrilir.
+- Listeler: `useAdminResource` (arama anahtarları 300 ms gecikmeli, eski istek iptal edilir, `loaded` ile boş durum).
+- İşlemler: `useAdminMutation` (satır bazında meşgul durumu, başarı ve hata bildirimi).
+- Bekleyen iş sayıları: `useAdminSummary()` (`/api/admin/summary`, 60 sn ve pencereye dönünce yenilenir); sayıyı değiştiren işlemden sonra `refresh()` çağrılır.
+- Kaydedilmemiş form: `useUnsavedFlag(key, dirty)`; sekme değiştirmeden önce `useUnsavedChanges().confirmLeave()`.
+- Tarih: `formatDateTime`, `formatDate`, `formatRelative`, `formatDuration` (`@/lib/admin/format`).
 
 ## Butonlar
 
@@ -40,9 +54,10 @@
   </tbody>
 </AdminTable>
 
-<AdminModal open={open} onClose={close} title="Silinsin mi?" footer={<Button variant="danger">Sil</Button>}>
-  Bu işlem geri alınamaz.
-</AdminModal>
+const { confirm } = useConfirm();
+if (await confirm({ title: 'Kayıt silinsin mi?', message: 'Bu işlem geri alınamaz.', confirmLabel: 'Sil', tone: 'danger' })) {
+  await run(id, () => adminFetch(url, { method: 'DELETE' }), { success: 'Kayıt silindi.' });
+}
 ```
 
 `AdminModal` Escape ile kapanır, odağı içeride tutur ve kapanınca odağı tetikleyiciye geri verir. Açık değilken hiçbir şey çizmez.

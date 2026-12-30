@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { isUuid } from '@/lib/founder';
 import { tryCreateServiceClient } from '@/lib/supabase/admin';
+import { publicErrorResponse } from '@/lib/api/public-error';
+import { verifyFounderVoteToken } from '@/lib/security/founder-token';
 
 export async function OPTIONS() {
   return new NextResponse(null, { status: 204 });
@@ -15,6 +17,12 @@ export async function GET(request: NextRequest) {
   const founderId = String(request.nextUrl.searchParams.get('founder') || '').trim();
   if (!isUuid(founderId)) {
     return NextResponse.json({ error: 'Geçersiz founder linki.' }, { status: 400 });
+  }
+  if (!verifyFounderVoteToken(founderId, request.nextUrl.searchParams.get('token'))) {
+    return NextResponse.json(
+      { error: 'Bu anket linki geçersiz. Lütfen sana gönderilen güncel linki kullan.' },
+      { status: 403 }
+    );
   }
 
   try {
@@ -65,7 +73,6 @@ export async function GET(request: NextRequest) {
         : null,
     });
   } catch (error) {
-    console.error('founder-event-slots GET failed:', error);
-    return NextResponse.json({ error: (error as Error)?.message || 'Slotlar yüklenemedi.' }, { status: 500 });
+    return publicErrorResponse('founder-event-slots GET', error, { message: 'Slotlar yüklenemedi.' });
   }
 }

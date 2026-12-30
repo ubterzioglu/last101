@@ -16,6 +16,7 @@ function questionOption(page: import('@playwright/test').Page) {
   return page.getByTestId('tool-question-card').getByRole('button').first();
 }
 
+// exact: the intro copy also says "önerilen vize türünü", which a substring match would hit.
 test.describe('Vize Seçim Aracı', () => {
   test('giriş sonrası ilk soru görünür', async ({ page }) => {
     await page.goto('/vize-secim');
@@ -33,14 +34,14 @@ test.describe('Vize Seçim Aracı', () => {
 
     // Soru 2'ye geçer VEYA doğrudan sonuca düşer (ilk şık RESULT olabilir).
     const soru2 = page.getByText(/^Soru 2$/);
-    const sonuc = page.getByText('Önerilen Vize Türü');
+    const sonuc = page.getByText('Önerilen Vize Türü', { exact: true });
     await expect(soru2.or(sonuc).first()).toBeVisible();
   });
 
   test('ilk şıkları takip ederek bir vize sonucuna ulaşılır', async ({ page }) => {
     await page.goto('/vize-secim');
 
-    const sonuc = page.getByText('Önerilen Vize Türü');
+    const sonuc = page.getByText('Önerilen Vize Türü', { exact: true });
 
     // Ağaçta ilk şıkkı seçerek ilerle; en fazla 12 adımda sonuç gelmeli.
     for (let i = 0; i < 12; i++) {
@@ -57,7 +58,7 @@ test.describe('Vize Seçim Aracı', () => {
 
   test('sonuç ekranında Yeniden Başla ilk soruya döndürür', async ({ page }) => {
     await page.goto('/vize-secim');
-    const sonuc = page.getByText('Önerilen Vize Türü');
+    const sonuc = page.getByText('Önerilen Vize Türü', { exact: true });
     for (let i = 0; i < 12; i++) {
       if (await sonuc.isVisible().catch(() => false)) break;
       await questionOption(page).click();

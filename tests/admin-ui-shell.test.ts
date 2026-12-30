@@ -2,7 +2,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { load } from 'cheerio';
 import { describe, expect, it } from 'vitest';
-import { ADMIN_NAV_ITEMS } from '@/constants/adminNav';
+import { ADMIN_NAV_GROUPS, ADMIN_NAV_ITEMS, findAdminNavItem } from '@/constants/adminNav';
 import { TONE_STYLES } from '@/components/site/tones';
 import { AdminPageHeader } from '@/components/admin/ui/AdminPageHeader';
 import { AdminStatCard } from '@/components/admin/ui/AdminStatCard';
@@ -72,7 +72,7 @@ describe('AdminStatCard', () => {
 });
 
 describe('AdminField', () => {
-  it('wraps the control in a label with the label text', () => {
+  it('links the label to the control without wrapping it', () => {
     const $ = parse(
       createElement(
         AdminField,
@@ -81,10 +81,38 @@ describe('AdminField', () => {
       ),
     );
 
-    expect($('label')).toHaveLength(1);
-    expect($('label').text()).toContain('Şifre');
-    expect($('label input[type="password"]')).toHaveLength(1);
-    expect($('label span').first().hasClass('text-ink')).toBe(true);
+    const label = $('label');
+    const input = $('input[type="password"]');
+    expect(label).toHaveLength(1);
+    expect(label.text()).toBe('Şifre');
+    expect(label.find('input')).toHaveLength(0);
+    expect(input.attr('id')).toBeTruthy();
+    expect(label.attr('for')).toBe(input.attr('id'));
+    expect(label.hasClass('text-ink')).toBe(true);
+  });
+
+  it('describes the control with the hint or error and marks errors invalid', () => {
+    const withHint = parse(createElement(AdminField, { label: 'Ad', hint: 'En az 2 karakter' }, createElement('input')));
+    const hintId = withHint('p').attr('id');
+    expect(withHint('input').attr('aria-describedby')).toBe(hintId);
+    expect(withHint('input').attr('aria-invalid')).toBeUndefined();
+
+    const withError = parse(createElement(AdminField, { label: 'Ad', error: 'Ad zorunlu' }, createElement('input')));
+    expect(withError('input').attr('aria-invalid')).toBe('true');
+    expect(withError('input').attr('aria-describedby')).toBe(withError('[role="alert"]').attr('id'));
+  });
+
+  it('keeps an explicit control id and renders `after` outside the label', () => {
+    const $ = parse(
+      createElement(
+        AdminField,
+        { label: 'Kapak', after: createElement('img', { alt: 'Önizleme', src: '/x.png' }) },
+        createElement('input', { id: 'cover' }),
+      ),
+    );
+    expect($('label').attr('for')).toBe('cover');
+    expect($('label img')).toHaveLength(0);
+    expect($('img')).toHaveLength(1);
   });
 
   it('shows a hint, and an error as an alert instead of the hint', () => {
@@ -122,9 +150,32 @@ describe('ADMIN_NAV_ITEMS', () => {
     expect(new Set(hrefs).size).toBe(hrefs.length);
     expect(hrefs.every((href) => href.startsWith('/admin/'))).toBe(true);
     expect(ADMIN_NAV_ITEMS.flatMap((item) => (item.badgeKey ? [item.badgeKey] : [])).sort()).toEqual([
-      'broken',
+      'ajanslar',
+      'etkinlikler',
+      'haberler',
       'hizmet',
       'security',
+      'uyeler',
     ]);
+  });
+
+  it('groups the sections as İçerik, Topluluk, Dizinler and Sistem', () => {
+    expect(ADMIN_NAV_GROUPS.map((group) => group.label)).toEqual(['İçerik', 'Topluluk', 'Dizinler', 'Sistem']);
+    expect(ADMIN_NAV_GROUPS.flatMap((group) => group.items)).toEqual([...ADMIN_NAV_ITEMS]);
+  });
+
+  it('maps old and redirected routes to their section', () => {
+    expect(findAdminNavItem('/admin')?.label).toBe('Genel Bakış');
+    expect(findAdminNavItem('/admin/service-finder')?.href).toBe('/admin/hizmet-rehberi');
+    expect(findAdminNavItem('/admin/broken-link-reports')?.href).toBe('/admin/recruitment-agencies');
+    expect(findAdminNavItem('/admin/uygulama-rehberi')?.href).toBe('/admin/rehber');
+    expect(findAdminNavItem('/admin/haberler/abc')?.href).toBe('/admin/haberler');
+    expect(findAdminNavItem('/admin/bilinmeyen')).toBeNull();
+  });
+
+  it('uses Turkish labels only', () => {
+    for (const item of ADMIN_NAV_ITEMS) {
+      expect(item.label, item.href).not.toMatch(/Software Hub|Recruitment|Agencies|Broken/);
+    }
   });
 });

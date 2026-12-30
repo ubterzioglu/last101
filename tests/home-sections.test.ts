@@ -16,7 +16,7 @@ import { HomeHero } from '@/components/home/HomeHero';
 import { HomeServicesSection } from '@/components/home/HomeServicesSection';
 import { NewsCarousel } from '@/components/sections/NewsCarousel';
 import { CONTACT_CHANNELS } from '@/constants/contact-channels';
-import { HOMEPAGE_FAQ_ITEMS, HOMEPAGE_ITEMS, HOME_INTENT_ITEMS } from '@/constants/home-data';
+import { HOMEPAGE_FAQ_ITEMS, HOMEPAGE_ITEMS, HOME_INTENT_ITEMS, HOME_PAGE_DATES } from '@/constants/home-data';
 
 const WHATSAPP_HREF = 'https://chat.whatsapp.com/JXzMvjJoc57EKDDABSB0jo';
 
@@ -90,17 +90,19 @@ describe('HomeHero', () => {
 
     expect($.root().text()).toContain('Yaşam rehberi, iş fırsatları ve güçlü topluluk bağlantıları');
     expect($('.home-hero p').first().text()).toMatch(
-      /^Almanya101, bu ülkeye taşınmayı planlayan veya burada yaşayan Türkler için.*bir sonraki adımınızı netleştirmenizi sağlar\.$/
+      /^Almanya101, Almanya'ya taşınmayı planlayan veya burada yaşayan Türkler için.*bir sonraki adımını netleştirmene yardım eder\.$/
     );
+    expect($('.home-hero p').first().text()).not.toContain('yazı dizileri');
   });
 
-  it('links the CTA, the news link, the photo footer and both shortcut tiles', () => {
+  it('leads with the strongest intent, then the tool hub, the photo footer and both shortcut tiles', () => {
     const $ = hero();
     const whatsapp = $(`a[href="${WHATSAPP_HREF}"]`);
 
-    expect($('a[href="/is-ilanlari"]').text()).toBe('İşe Alım Firmaları');
-    expect($('a[href="/is-ilanlari"] svg')).toHaveLength(1);
-    expect($('a[href="/haberler"]').text()).toBe('Güncel Haberleri Oku');
+    expect($('a[href="/almanya-yolunu-sec"]').text()).toBe('Almanya yolunu seç');
+    expect($('a[href="/almanya-yolunu-sec"] svg')).toHaveLength(1);
+    expect($('a[href="/almanya-araclari"]').text()).toBe('Tüm araçları gör');
+    expect($('a[href="/is-ilanlari"]')).toHaveLength(0);
     expect($('a[href="/topluluk"]').text()).toBe('Topluluğa katıl');
     expect($('a[href="/maas-hesaplama"]').text()).toContain('Brütten nete maaş hesapla');
     expect(whatsapp.text()).toContain('WhatsApp topluluğuna katıl');
@@ -131,30 +133,37 @@ describe('HomeServicesSection', () => {
   it('shows the section head with the link to all tools', () => {
     const $ = render(createElement(HomeServicesSection));
 
-    expect($('h2').text()).toBe('Yalnız değilsin! Araçlarımız ve bir sürü içerik seninle!');
-    expect($('h2 .text-brand-600').text()).toBe('Araçlarımız ve bir sürü içerik seninle!');
-    expect($.root().text()).toContain('Araçlar ve içerikler');
-    expect($('a[href="/almanya-araclari"]').text()).toBe('Tüm araçlar');
+    expect($('h2').text()).toBe('İhtiyacına göre başla, en çok kullanılan araçlar');
+    expect($('h2 .text-brand-600').text()).toBe('en çok kullanılan araçlar');
+    expect($('a[href="/almanya-araclari"]').text()).toMatch(/^Tüm araçlar \(\d+\)$/);
   });
 
-  it('renders every home item exactly once under the three group titles', () => {
+  it('renders six to eight curated tools once each, grouped by intent', () => {
     const $ = render(createElement(HomeServicesSection));
 
-    expect($('h3').map((_, el) => $(el).text()).get()).toEqual(['Araçlar', 'İçerik ve rehber', 'Topluluk ve biz']);
+    expect($('h3').map((_, el) => $(el).text()).get()).toEqual([
+      'Taşınmadan önce',
+      'İş ve maaş',
+      "Almanya'da yaşarken",
+    ]);
+    expect(HOMEPAGE_ITEMS.length).toBeGreaterThanOrEqual(6);
+    expect(HOMEPAGE_ITEMS.length).toBeLessThanOrEqual(8);
     expect($('h4')).toHaveLength(HOMEPAGE_ITEMS.length);
     for (const item of HOMEPAGE_ITEMS) {
       const link = $(`a[href="${item.href}"]`);
 
       expect(link, item.href).toHaveLength(1);
       expect(link.find('h4').text()).toBe(item.title);
-      expect(link.find('p').text()).toBe(item.description);
+      expect(link.text()).toContain(item.description);
+      expect(link.text()).toContain(item.meta);
     }
+    expect($('a[href="/software-hub"]')).toHaveLength(0);
   });
 
-  it('clamps the tile descriptions to one line', () => {
+  it('clamps the tile descriptions to two lines', () => {
     const $ = render(createElement(HomeServicesSection));
 
-    expect(classTokens($)).toContain('[&_p]:line-clamp-1');
+    expect(classTokens($)).toContain('[&_p]:line-clamp-2');
   });
 });
 
@@ -264,12 +273,14 @@ describe('HomePage', () => {
     expect($('article')).toHaveLength(SAMPLE_NEWS.length);
   });
 
-  it('keeps the five JSON-LD blocks and points both Speakable selectors at real elements', async () => {
+  it('renders one WebPage node (with Speakable), no HowTo, and points both Speakable selectors at real elements', async () => {
     const $ = await renderHomePage();
     const payloads = jsonLdPayloads($);
     const speakable = payloads.find((payload) => 'speakable' in payload)?.speakable as { cssSelector: string[] };
 
-    expect(payloads.map((payload) => payload['@type'])).toEqual(['WebPage', 'BreadcrumbList', 'FAQPage', 'HowTo', 'WebPage']);
+    expect(payloads.map((payload) => payload['@type'])).toEqual(['WebPage', 'BreadcrumbList', 'FAQPage']);
+    expect(payloads[0]['@id']).toBe('https://almanya101.de/');
+    expect(payloads[0].speakable).toBeDefined();
     expect(speakable.cssSelector).toEqual(['.home-hero p', '.faq-section p']);
     for (const selector of speakable.cssSelector) {
       expect($(selector).length, selector).toBeGreaterThan(0);
@@ -298,12 +309,12 @@ describe('HomePage', () => {
   });
 
   it('keeps the JSON-LD values', async () => {
-    const [webPage, breadcrumb, faq, howTo] = jsonLdPayloads(await renderHomePage());
+    const [webPage, breadcrumb, faq] = jsonLdPayloads(await renderHomePage());
 
     expect(webPage).toMatchObject({
       name: "Almanya'da Yaşam ve İş İçin Türkçe Rehber",
-      datePublished: '2026-01-01',
-      dateModified: '2026-10-24',
+      datePublished: HOME_PAGE_DATES.published,
+      dateModified: HOME_PAGE_DATES.modified,
     });
     expect(breadcrumb.itemListElement).toEqual([
       expect.objectContaining({ position: 1, name: 'Ana Sayfa' }),
@@ -313,15 +324,8 @@ describe('HomePage', () => {
         expect.objectContaining({ name: item.question, acceptedAnswer: expect.objectContaining({ text: item.answer }) })
       )
     );
-    expect(howTo.name).toBe("Almanya'da Düzen Kurmak İçin İlk 6 Adım");
-    expect((howTo.step as Array<{ name: string }>).map((step) => step.name)).toEqual([
-      'Adres kaydı (Anmeldung)',
-      'Vergi numarası (Steuernummer)',
-      'Sağlık sigortası (Krankenversicherung)',
-      'Banka hesabı açma',
-      'Telefon hattı ve internet',
-      'Oturum izni (Aufenthaltstitel)',
-    ]);
+    // The six first steps are visible content only (HowTo rich results are retired).
+    expect(JSON.stringify(jsonLdPayloads(await renderHomePage()))).not.toContain('&apos;');
   });
 
   it('links every home card, every intent and at least as many internal pages as before', async () => {
@@ -332,7 +336,7 @@ describe('HomePage', () => {
       expect(internalHrefs, item.href).toContain(item.href);
     }
     expect($.root().text()).toContain('Bugün neyi halledelim?');
-    expect(internalHrefs.length).toBeGreaterThanOrEqual(31 + HOME_INTENT_ITEMS.length);
+    expect(internalHrefs.length).toBeGreaterThanOrEqual(HOMEPAGE_ITEMS.length + HOME_INTENT_ITEMS.length);
   });
 
   it('keeps the section headings in page order', async () => {
@@ -340,13 +344,13 @@ describe('HomePage', () => {
     const headings = $('h2').map((_, el) => $(el).text()).get();
 
     expect(headings).toEqual([
-      'Yalnız değilsin! Araçlarımız ve bir sürü içerik seninle!',
-      'Almanya Haberleri Neleri Takip Etmeli?',
+      'İhtiyacına göre başla, en çok kullanılan araçlar',
+      'Güncel Haberler',
       "Almanya'da Düzen Kurmak İçin Nereden Başlamalı?",
       "Almanya'da Yaşam Maliyeti Ne Kadar?",
       "Almanya'ya Taşınırken En Çok Merak Edilen Sorular",
-      'Almanya101 Topluluğuna Nasıl Katılabilirsiniz?',
-      'Bize Nasıl Ulaşabilirsiniz?',
+      'almanya101 topluluğuna nasıl katılırsın?',
+      'Bize nasıl ulaşırsın?',
     ]);
   });
 
@@ -365,11 +369,11 @@ describe('HomePage', () => {
     expect(text).toContain('maaş hesaplama sayfaları birlikte kullanıldığında');
     expect($('ol li')).toHaveLength(6);
     expect($('table tbody tr')).toHaveLength(6);
-    expect($('table tbody tr').last().find('td').last().text()).toBe('€879 – €1.590');
+    expect($('table tbody tr').last().find('td').last().text()).toBe('€927 – €1.777');
     expect($('table tbody tr').last().find('td').last().hasClass('text-brand-700')).toBe(true);
     expect($('a[href="https://www.destatis.de"]')).toHaveLength(1);
     expect(text).toContain("Almanya'da networking çoğu zaman doğru çevreye görünür olmakla başlar.");
-    expect($('img[src*="yeniherologo"]').closest('.bg-ink')).toHaveLength(1);
+    expect($('img[src*="almanya101-logo-ink-720"]').closest('.bg-ink')).toHaveLength(1);
     expect($('.bg-ink a[aria-label]')).toHaveLength(CONTACT_CHANNELS.length);
     expect($(`.bg-ink a[href="${WHATSAPP_HREF}"]`).first().text()).toContain('WhatsApp Topluluğuna Katıl');
   });
@@ -378,20 +382,25 @@ describe('HomePage', () => {
     const $ = await renderHomePage();
     const backToTop = $('a[aria-label="Yukarı git"]');
 
-    expect($.root().text()).toContain('Yayın tarihi: Ocak 2026 · Son güncelleme: 24 Ekim 2026');
+    expect($.root().text()).toContain('Yayın tarihi: Ocak 2026 · Son güncelleme: 30 Aralık 2026');
     expect($('time[datetime="2026-01-01"]')).toHaveLength(1);
-    expect($('time[datetime="2026-10-24"]')).toHaveLength(1);
+    expect($(`time[datetime="${HOME_PAGE_DATES.modified}"]`)).toHaveLength(1);
     expect(backToTop.attr('href')).toBe('#');
     expect((backToTop.attr('class') ?? '').split(/\s+/)).toEqual(
       expect.arrayContaining(['fixed', 'rounded-full', 'border-line', 'bg-white', 'shadow-float'])
     );
   });
 
-  it('shows the empty news state when nothing is published', async () => {
+  it('leaves the news band out when nothing is published or the newest item is over 30 days old', async () => {
     getPublishedNewsItemsMock.mockResolvedValue([]);
-    const $ = await renderHomePage();
+    let $ = await renderHomePage();
+    expect($('#home-news-title')).toHaveLength(0);
 
-    expect($.root().text()).toContain('Henüz yayında haber bulunmuyor.');
+    const old = new Date(Date.now() - 31 * 24 * 60 * 60 * 1000).toISOString();
+    getPublishedNewsItemsMock.mockResolvedValue(SAMPLE_NEWS.map((item) => ({ ...item, publishedAt: old })));
+    $ = await renderHomePage();
+    expect($('#home-news-title')).toHaveLength(0);
+    expect($.root().text()).not.toContain('Haber Arşivi');
   });
 
   it('uses none of the retired dark-theme classes and keeps white text on dark or brand fills', async () => {

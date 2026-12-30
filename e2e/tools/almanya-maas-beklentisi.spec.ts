@@ -81,7 +81,7 @@ test.describe('Almanya Maas Beklentisi Araci', () => {
     ]);
 
     await expect(page.getByTestId(RESULT_CARD)).toBeVisible();
-    await page.getByRole('button', { name: '← Son soruya dön' }).click();
+    await page.getByRole('button', { name: 'Son soruya dön' }).click();
     await expect(page.getByTestId(QUESTION_CARD)).toContainText(
       'Net tahmini için hangi sigorta/vergi varsayımı sana daha yakın?'
     );

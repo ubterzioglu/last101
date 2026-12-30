@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { withAdmin } from '@/lib/admin/withAuth';
+import { adminErrorResponse, serviceNotConfiguredResponse } from '@/lib/admin/errors';
 import { tryCreateServiceClient } from '@/lib/supabase/admin';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
@@ -51,7 +52,7 @@ export const GET = withAdmin(async (request) => {
   if (!category) return NextResponse.json({ error: 'category is invalid' }, { status: 400 });
 
   const supabase = tryCreateServiceClient();
-  if (!supabase) return NextResponse.json({ error: 'Service not configured' }, { status: 503 });
+  if (!supabase) return serviceNotConfiguredResponse();
 
   try {
     if (category === 'all') {
@@ -68,9 +69,7 @@ export const GET = withAdmin(async (request) => {
     const payload = await loadCategoryPayload(supabase, category);
     return NextResponse.json({ ok: true, data: payload });
   } catch (error) {
-    console.error('participant-admin-list failed:', error);
-    const e = error as Error;
-    return NextResponse.json({ error: e.message || 'Internal server error' }, { status: 500 });
+    return adminErrorResponse(error, 'participant-admin-list');
   }
 });
 

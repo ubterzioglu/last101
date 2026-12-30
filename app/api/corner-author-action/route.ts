@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseServiceClient, isCornerAuthorAuthorized } from '@/lib/admin/cornerAuthorAuth';
 import { revalidateBlogPaths } from '@/lib/admin/cornerRevalidate';
 import { authFailureResponse } from '@/lib/admin/withAuth';
+import { adminErrorResponse, serviceNotConfiguredResponse } from '@/lib/admin/errors';
 import { CORNER_SHORT_BIO_MAX_LENGTH } from '@/constants/corner';
 
 const ALLOWED_ACTIONS = new Set(['update_profile', 'create_post', 'update_post', 'delete_post']);
@@ -54,14 +55,14 @@ export async function POST(request: NextRequest) {
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
+    return NextResponse.json({ error: 'Geçersiz istek gövdesi.' }, { status: 400 });
   }
 
   const action = normalizeAction(body.action);
-  if (!action) return NextResponse.json({ error: 'action is required' }, { status: 400 });
+  if (!action) return NextResponse.json({ error: 'Geçersiz işlem.' }, { status: 400 });
 
   const supabase = await getSupabaseServiceClient();
-  if (!supabase) return NextResponse.json({ error: 'Service not configured' }, { status: 503 });
+  if (!supabase) return serviceNotConfiguredResponse();
 
   try {
     if (action === 'update_profile') {
@@ -90,7 +91,7 @@ export async function POST(request: NextRequest) {
 
     if (action === 'delete_post') {
       const id = String(body.id || '').trim();
-      if (!id) return NextResponse.json({ error: 'id is required' }, { status: 400 });
+      if (!id) return NextResponse.json({ error: 'Yazı kimliği eksik.' }, { status: 400 });
 
       const { error } = await supabase
         .from('corner_posts')
@@ -141,7 +142,7 @@ export async function POST(request: NextRequest) {
 
     if (action === 'update_post') {
       const id = String(body.id || '').trim();
-      if (!id) return NextResponse.json({ error: 'id is required' }, { status: 400 });
+      if (!id) return NextResponse.json({ error: 'Yazı kimliği eksik.' }, { status: 400 });
 
       const { data: existing, error: existingError } = await supabase
         .from('corner_posts')
@@ -175,14 +176,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ ok: true, action, post: data });
     }
 
-    return NextResponse.json({ error: 'Unsupported action' }, { status: 400 });
+    return NextResponse.json({ error: 'Geçersiz işlem.' }, { status: 400 });
   } catch (error) {
-    console.error('corner-author-action failed:', error);
-    const e = error as Error;
-    return NextResponse.json({ error: e.message || 'Internal server error' }, { status: 500 });
+    return adminErrorResponse(error, 'corner-author-action');
   }
-}
-
-export async function OPTIONS() {
-  return new NextResponse(null, { status: 204 });
 }

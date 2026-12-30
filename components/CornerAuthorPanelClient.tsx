@@ -1,13 +1,30 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import MarkdownPreview from '@/components/MarkdownPreview';
-import { CORNER_AUTHOR_KEY_HEADER } from '@/lib/admin/headers';
+import { AdminConfirmProvider, useConfirm } from '@/components/admin/ui/AdminConfirm';
+import { AdminEmptyState } from '@/components/admin/ui/AdminEmptyState';
+import { ADMIN_CONTROL_CLASS, AdminField } from '@/components/admin/ui/AdminField';
+import { AdminNotice } from '@/components/admin/ui/AdminNotice';
+import { AdminStatCard } from '@/components/admin/ui/AdminStatCard';
+import { AdminStatusBadge } from '@/components/admin/ui/AdminStatusBadge';
+import { AdminToastProvider, useAdminToast } from '@/components/admin/ui/AdminToast';
+import { TONE_STYLES } from '@/components/site/tones';
+import { Button } from '@/components/ui/Button';
 import { CORNER_SHORT_BIO_MAX_LENGTH } from '@/constants/corner';
+import {
+  AdminFetchError,
+  SESSION_EXPIRED_NOTICE,
+  adminErrorMessage,
+  adminFetch,
+  formatRetryAfter,
+  translateAdminError,
+} from '@/lib/admin/adminFetch';
+import { formatDate } from '@/lib/admin/format';
 import { cn } from '@/lib/utils/cn';
-import { AuthSplitLayout } from '@/components/auth/AuthSplitLayout';
 
 interface Props {
   slug: string;
@@ -27,6 +44,13 @@ interface PostRow {
   updated_at: string | null;
 }
 
+interface PanelPayload {
+  author?: { display_name?: string | null; short_bio?: string | null; avatar_image_url?: string | null } | null;
+  posts?: PostRow[];
+}
+
+type SessionStatus = 'checking' | 'anonymous' | 'authed';
+
 const emptyPostForm = {
   id: '',
   title: '',
@@ -34,7 +58,7 @@ const emptyPostForm = {
   content: '',
   coverImageUrl: '',
   readingMinutes: '3',
-  status: 'draft',
+  status: 'draft' as 'draft' | 'published',
 };
 
 const emptyProfileForm = {
@@ -43,167 +67,220 @@ const emptyProfileForm = {
   avatarImageUrl: '',
 };
 
-function authKey(slug: string) {
-  return `corner_author_auth_${slug}`;
+const LINK_BUTTON_CLASS =
+  'inline-flex min-h-[44px] items-center justify-center rounded-btn border border-line bg-white px-4 text-sm font-semibold text-ink transition-colors hover:border-ink';
+
+function withSlug(path: string, slug: string) {
+  return `${path}?slug=${encodeURIComponent(slug)}`;
 }
 
-function loadPassword(slug: string) {
-  if (typeof window === 'undefined') return '';
-  return sessionStorage.getItem(authKey(slug)) || '';
-}
+/* -------------------------------------------------------------------- login */
 
-function savePassword(slug: string, password: string) {
-  if (typeof window !== 'undefined') sessionStorage.setItem(authKey(slug), password);
-}
-
-function clearPassword(slug: string) {
-  if (typeof window !== 'undefined') sessionStorage.removeItem(authKey(slug));
-}
-
-function headers(slug: string, extra: Record<string, string> = {}) {
-  return { ...extra, [CORNER_AUTHOR_KEY_HEADER]: loadPassword(slug) };
-}
-
-function formatDate(value: string | null) {
-  if (!value) return '-';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return '-';
-  return date.toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric' });
-}
-
-export default function CornerAuthorPanelClient({ slug, mode }: Props) {
-  const [authed, setAuthed] = useState(false);
+function AuthorLoginCard({
+  slug,
+  expired,
+  onLoggedIn,
+}: {
+  slug: string;
+  expired: boolean;
+  onLoggedIn: () => void | Promise<void>;
+}) {
+  const passwordId = useId();
+  const errorId = useId();
   const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!password) {
+      setError('Şifre gerekli.');
+      return;
+    }
+    setSubmitting(true);
+    setError('');
+    try {
+      const response = await fetch('/api/corner-author-verify', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ slug, password }),
+      });
+      const payload = (await response.json().catch(() => ({}))) as { error?: string };
+      if (response.status === 429) {
+        setError(formatRetryAfter(Number(response.headers.get('Retry-After')) || undefined));
+        return;
+      }
+      if (!response.ok) {
+        setError(translateAdminError(payload.error || 'Giriş başarısız.', response.status));
+        return;
+      }
+      setPassword('');
+      await onLoggedIn();
+    } catch (loginError) {
+      setError(adminErrorMessage(loginError, 'Giriş başarısız.'));
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <div className="flex min-h-[70vh] items-center justify-center bg-page px-4 py-12">
+      <div className="w-full max-w-[400px] rounded-card border border-line bg-white p-6 sm:p-8">
+        <p className="text-[13px] font-bold uppercase tracking-[0.13em] text-brand-700">Blog / Köşe Yazıları</p>
+        <h1 className="mt-2 text-2xl font-extrabold tracking-[-0.02em] text-ink">Yazar girişi</h1>
+        <p className="mt-2 text-sm text-muted">
+          <span className="font-semibold text-ink">/blog/yazar/{slug}</span> paneline giriş yap ve yazılarını yönet.
+        </p>
+
+        {expired && !error ? (
+          <AdminNotice tone="warning" className="mt-6">
+            {SESSION_EXPIRED_NOTICE}
+          </AdminNotice>
+        ) : null}
+
+        <form className="mt-6 space-y-4" onSubmit={handleSubmit} noValidate>
+          <div>
+            <label htmlFor={passwordId} className="mb-2 block text-sm font-semibold text-ink">
+              Şifre
+            </label>
+            <input
+              id={passwordId}
+              type="password"
+              autoComplete="current-password"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              className={ADMIN_CONTROL_CLASS}
+              aria-invalid={error ? true : undefined}
+              aria-describedby={error ? errorId : undefined}
+              autoFocus
+            />
+          </div>
+          {error ? (
+            <p id={errorId} role="alert" className={cn('text-sm font-medium', TONE_STYLES.red.text)}>
+              {error}
+            </p>
+          ) : null}
+          <Button type="submit" disabled={submitting} className="w-full">
+            {submitting ? 'Giriş yapılıyor...' : 'Giriş Yap'}
+          </Button>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------- panel */
+
+function AuthorPanel({ slug, onSessionLost, onLogout }: { slug: string; onSessionLost: () => void; onLogout: () => void }) {
+  const toast = useAdminToast();
+  const { confirm } = useConfirm();
   const [profileForm, setProfileForm] = useState(emptyProfileForm);
   const [postForm, setPostForm] = useState(emptyPostForm);
   const [posts, setPosts] = useState<PostRow[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const [loadError, setLoadError] = useState('');
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [savingPost, setSavingPost] = useState(false);
+  const [busyPostId, setBusyPostId] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
-  const [message, setMessage] = useState('');
-  const [error, setError] = useState('');
+  const titleRef = useRef<HTMLInputElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
 
   const editing = Boolean(postForm.id);
   const publishedCount = useMemo(() => posts.filter((post) => post.status === 'published').length, [posts]);
 
-  const loadPanel = useCallback(async () => {
-    setLoading(true);
-    setError('');
-    try {
-      const response = await fetch(`/api/corner-author-panel?slug=${encodeURIComponent(slug)}`, {
-        headers: headers(slug, { Accept: 'application/json' }),
-      });
-      const payload = await response.json().catch(() => ({}));
-      if (response.status === 401) {
-        clearPassword(slug);
-        setAuthed(false);
-        throw new Error('Oturum süresi doldu.');
+  /** Runs an author API call; a 401 sends the author back to the login card. */
+  const call = useCallback(
+    async <T,>(task: () => Promise<T>): Promise<T> => {
+      try {
+        return await task();
+      } catch (error) {
+        if (error instanceof AdminFetchError && error.status === 401) onSessionLost();
+        throw error;
       }
-      if (!response.ok) throw new Error(String(payload?.error || 'Panel yüklenemedi.'));
-      setAuthed(true);
+    },
+    [onSessionLost],
+  );
+
+  const loadPanel = useCallback(async () => {
+    setLoadError('');
+    try {
+      const payload = await call(() =>
+        adminFetch<PanelPayload>(withSlug('/api/corner-author-panel', slug), { skipAuthRedirect: true }),
+      );
       setProfileForm({
         displayName: payload.author?.display_name || '',
         shortBio: payload.author?.short_bio || '',
         avatarImageUrl: payload.author?.avatar_image_url || '',
       });
       setPosts(Array.isArray(payload.posts) ? payload.posts : []);
-    } catch (loadError) {
-      setError((loadError as Error).message || 'Beklenmeyen bir hata oluştu.');
+    } catch (error) {
+      setLoadError(adminErrorMessage(error, 'Panel yüklenemedi.'));
     } finally {
-      setLoading(false);
+      setLoaded(true);
     }
-  }, [slug]);
+  }, [call, slug]);
 
   useEffect(() => {
-    const saved = loadPassword(slug);
-    if (!saved) return;
     void loadPanel();
-  }, [slug, loadPanel]);
+  }, [loadPanel]);
 
-  async function login(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setLoading(true);
-    setError('');
-    try {
-      const response = await fetch(`/api/corner-author-verify?slug=${encodeURIComponent(slug)}`, {
-        headers: { [CORNER_AUTHOR_KEY_HEADER]: password },
-      });
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(response.status === 401 ? 'Şifre hatalı.' : String(payload?.error || 'Giriş başarısız.'));
-      savePassword(slug, password);
-      setAuthed(true);
-      if (mode === 'login') window.location.href = `/authors/${slug}/panel`;
-      else await loadPanel();
-    } catch (loginError) {
-      setError((loginError as Error).message || 'Giriş başarısız.');
-    } finally {
-      setLoading(false);
-    }
+  function runAction(body: Record<string, unknown>) {
+    return call(() =>
+      adminFetch(withSlug('/api/corner-author-action', slug), { method: 'POST', body, skipAuthRedirect: true }),
+    );
   }
 
-  async function upload(file: File, folder: 'profile' | 'posts') {
-    const data = new FormData();
-    data.set('file', file);
-    data.set('folder', folder);
-    const response = await fetch(`/api/corner-author-upload?slug=${encodeURIComponent(slug)}`, {
-      method: 'POST',
-      headers: headers(slug),
-      body: data,
-    });
-    const payload = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(String(payload?.error || 'Görsel yüklenemedi.'));
-    return String(payload.url || '');
-  }
-
-  async function handleUpload(event: React.ChangeEvent<HTMLInputElement>, folder: 'profile' | 'posts') {
+  async function handleUpload(event: ChangeEvent<HTMLInputElement>, folder: 'profile' | 'posts') {
     const file = event.target.files?.[0];
+    event.target.value = '';
     if (!file) return;
     setUploading(true);
-    setError('');
     try {
-      const url = await upload(file, folder);
+      const body = new FormData();
+      body.set('file', file);
+      body.set('folder', folder);
+      const payload = await call(() =>
+        adminFetch<{ url?: string }>(withSlug('/api/corner-author-upload', slug), {
+          method: 'POST',
+          body,
+          skipAuthRedirect: true,
+        }),
+      );
+      const url = String(payload.url || '');
       if (folder === 'profile') setProfileForm((prev) => ({ ...prev, avatarImageUrl: url }));
       else setPostForm((prev) => ({ ...prev, coverImageUrl: url }));
-      setMessage('Görsel yüklendi.');
-    } catch (uploadError) {
-      setError((uploadError as Error).message || 'Görsel yüklenemedi.');
+      toast.success('Görsel yüklendi.');
+    } catch (error) {
+      toast.error(adminErrorMessage(error, 'Görsel yüklenemedi.'));
     } finally {
       setUploading(false);
-      event.target.value = '';
     }
   }
 
-  async function runAction(body: Record<string, unknown>) {
-    const response = await fetch(`/api/corner-author-action?slug=${encodeURIComponent(slug)}`, {
-      method: 'POST',
-      headers: headers(slug, { Accept: 'application/json', 'Content-Type': 'application/json' }),
-      body: JSON.stringify(body),
-    });
-    const payload = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(String(payload?.error || 'Kaydedilemedi.'));
-    return payload;
-  }
-
-  async function saveProfile(event: React.FormEvent<HTMLFormElement>) {
+  async function saveProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setLoading(true);
-    setError('');
-    setMessage('');
+    setSavingProfile(true);
     try {
       await runAction({ action: 'update_profile', ...profileForm });
-      setMessage('Profil kaydedildi.');
+      toast.success('Profil kaydedildi.');
       await loadPanel();
-    } catch (saveError) {
-      setError((saveError as Error).message || 'Profil kaydedilemedi.');
+    } catch (error) {
+      toast.error(adminErrorMessage(error, 'Profil kaydedilemedi.'));
     } finally {
-      setLoading(false);
+      setSavingProfile(false);
     }
   }
 
-  async function savePost(event: React.FormEvent<HTMLFormElement>) {
+  async function savePost(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setLoading(true);
-    setError('');
-    setMessage('');
+    if (!postForm.title.trim()) {
+      toast.error('Başlık gerekli.');
+      titleRef.current?.focus();
+      return;
+    }
+    setSavingPost(true);
     try {
       await runAction({
         action: editing ? 'update_post' : 'create_post',
@@ -215,13 +292,13 @@ export default function CornerAuthorPanelClient({ slug, mode }: Props) {
         readingMinutes: postForm.readingMinutes,
         status: postForm.status,
       });
-      setMessage(editing ? 'Yazı güncellendi.' : 'Yazı oluşturuldu.');
+      toast.success(editing ? 'Yazı güncellendi.' : 'Yazı oluşturuldu.');
       setPostForm(emptyPostForm);
       await loadPanel();
-    } catch (saveError) {
-      setError((saveError as Error).message || 'Yazı kaydedilemedi.');
+    } catch (error) {
+      toast.error(adminErrorMessage(error, 'Yazı kaydedilemedi.'));
     } finally {
-      setLoading(false);
+      setSavingPost(false);
     }
   }
 
@@ -235,145 +312,333 @@ export default function CornerAuthorPanelClient({ slug, mode }: Props) {
       readingMinutes: String(post.reading_minutes ?? 3),
       status: post.status || 'draft',
     });
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    window.setTimeout(() => titleRef.current?.focus({ preventScroll: true }), 300);
   }
 
   async function deletePost(post: PostRow) {
-    const ok = window.confirm(`"${post.title}" yazısı silinsin mi?`);
+    const ok = await confirm({
+      title: 'Yazı silinsin mi?',
+      message: `"${post.title}" kalıcı olarak silinir. Bu işlem geri alınamaz.`,
+      confirmLabel: 'Sil',
+      tone: 'danger',
+    });
     if (!ok) return;
-    setLoading(true);
-    setError('');
-    setMessage('');
+    setBusyPostId(post.id);
     try {
       await runAction({ action: 'delete_post', id: post.id });
       if (postForm.id === post.id) setPostForm(emptyPostForm);
-      setMessage('Yazı silindi.');
+      toast.success('Yazı silindi.');
       await loadPanel();
-    } catch (deleteError) {
-      setError((deleteError as Error).message || 'Yazı silinemedi.');
+    } catch (error) {
+      toast.error(adminErrorMessage(error, 'Yazı silinemedi.'));
     } finally {
-      setLoading(false);
+      setBusyPostId(null);
     }
   }
 
-  if (mode === 'login' || !authed) {
-    return (
-      <AuthSplitLayout
-        title="Köşe Girişi"
-        subtitle={`/${slug} paneline giriş yapın ve yazılarınızı yönetin.`}
-        accent="green"
-        heroTitle="Arkadaşın Köşesi"
-        heroSubtitle="Kendi köşende yazılarını yaz, kapak görselini yükle ve okuyucularınla buluş."
-      >
-        <form onSubmit={login} className="space-y-4">
-          <label className="block">
-            <span className="mb-2 block text-sm text-white/70">Şifre</span>
-            <input
-              type="password"
-              autoComplete="current-password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              placeholder="••••••••"
-              autoFocus
-              className="w-full rounded-2xl border border-white/10 bg-white/[0.05] px-4 py-3 text-white outline-none transition focus:border-google-green focus-visible:ring-2 focus-visible:ring-google-green"
-            />
-          </label>
-          {error ? (
-            <div className="rounded-2xl border border-red-400/25 bg-red-500/10 px-4 py-3 text-sm text-red-100">{error}</div>
-          ) : null}
-          <button
-            disabled={loading}
-            className="w-full rounded-2xl bg-google-green px-4 py-3 text-sm font-semibold text-white transition hover:bg-google-green/90 disabled:cursor-not-allowed disabled:opacity-60"
+  return (
+    <div className="bg-page text-ink">
+      <div className="border-b border-line">
+        <div className="container flex flex-wrap items-end justify-between gap-4 py-8">
+          <div>
+            <p className="text-[13px] font-bold uppercase tracking-[0.13em] text-brand-700">Blog / Köşe Yazıları</p>
+            <h1 className="mt-2 text-[28px] font-extrabold leading-tight tracking-[-0.03em] text-ink sm:text-[32px]">Yazar paneli</h1>
+            <p className="mt-2 text-sm text-muted">/blog/yazar/{slug} sayfan ve yazıların.</p>
+          </div>
+          <div className="flex flex-wrap gap-3">
+            <Link href={`/blog/yazar/${slug}`} target="_blank" className={LINK_BUTTON_CLASS}>
+              Profilimi aç
+            </Link>
+            <Button type="button" variant="outline" onClick={onLogout}>
+              Çıkış Yap
+            </Button>
+          </div>
+        </div>
+      </div>
+
+      <div className="container space-y-8 py-8">
+        {loadError ? (
+          <AdminNotice
+            title="Panel yüklenemedi"
+            action={
+              <Button type="button" size="sm" variant="outline" onClick={() => void loadPanel()}>
+                Tekrar dene
+              </Button>
+            }
           >
-            {loading ? 'Giriş yapılıyor...' : 'Giriş Yap'}
-          </button>
+            {loadError}
+          </AdminNotice>
+        ) : null}
+
+        <div className="grid grid-cols-3 gap-4">
+          <AdminStatCard label="Toplam yazı" value={posts.length} tone="blue" />
+          <AdminStatCard label="Yayında" value={publishedCount} tone="green" />
+          <AdminStatCard label="Taslak" value={posts.length - publishedCount} tone="yellow" />
+        </div>
+
+        <form onSubmit={saveProfile} className="space-y-5 rounded-card border border-line bg-white p-6">
+          <h2 className="text-lg font-extrabold tracking-tight text-ink">Profil</h2>
+          <div className="grid gap-5 md:grid-cols-2">
+            <AdminField label="Profil adı">
+              <input
+                value={profileForm.displayName}
+                onChange={(event) => setProfileForm((prev) => ({ ...prev, displayName: event.target.value }))}
+                className={ADMIN_CONTROL_CLASS}
+              />
+            </AdminField>
+            <AdminField
+              label="Profil görseli"
+              hint={uploading ? 'Yükleniyor...' : 'JPEG, PNG, WebP, AVIF veya GIF; en fazla 5 MB.'}
+              after={
+                profileForm.avatarImageUrl ? (
+                  <div className="relative mt-3 h-14 w-14 overflow-hidden rounded-full border border-line">
+                    <Image src={profileForm.avatarImageUrl} alt="Profil görseli önizlemesi" fill unoptimized className="object-cover" />
+                  </div>
+                ) : null
+              }
+            >
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/avif,image/gif"
+                disabled={uploading}
+                onChange={(event) => void handleUpload(event, 'profile')}
+                className={cn(ADMIN_CONTROL_CLASS, 'py-2.5 text-sm')}
+              />
+            </AdminField>
+          </div>
+          <AdminField label="Kısa profil metni" hint={`${profileForm.shortBio.length} / ${CORNER_SHORT_BIO_MAX_LENGTH} karakter`}>
+            <textarea
+              maxLength={CORNER_SHORT_BIO_MAX_LENGTH}
+              value={profileForm.shortBio}
+              onChange={(event) => setProfileForm((prev) => ({ ...prev, shortBio: event.target.value }))}
+              className={cn(ADMIN_CONTROL_CLASS, 'min-h-20 py-2')}
+            />
+          </AdminField>
+          <Button type="submit" disabled={savingProfile || uploading}>
+            {savingProfile ? 'Kaydediliyor...' : 'Profili Kaydet'}
+          </Button>
         </form>
-      </AuthSplitLayout>
+
+        <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_360px]">
+          <form ref={formRef} onSubmit={savePost} noValidate className="scroll-mt-6 space-y-5 rounded-card border border-line bg-white p-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-lg font-extrabold tracking-tight text-ink">{editing ? 'Yazıyı düzenle' : 'Yeni yazı'}</h2>
+              {editing ? (
+                <Button type="button" size="sm" variant="outline" onClick={() => setPostForm(emptyPostForm)}>
+                  Yeni yazıya geç
+                </Button>
+              ) : null}
+            </div>
+            <div className="grid gap-5 md:grid-cols-[1fr_160px_120px]">
+              <AdminField label="Başlık">
+                <input
+                  ref={titleRef}
+                  value={postForm.title}
+                  onChange={(event) => setPostForm((prev) => ({ ...prev, title: event.target.value }))}
+                  className={ADMIN_CONTROL_CLASS}
+                  required
+                />
+              </AdminField>
+              <AdminField label="Durum">
+                <select
+                  value={postForm.status}
+                  onChange={(event) =>
+                    setPostForm((prev) => ({ ...prev, status: event.target.value === 'published' ? 'published' : 'draft' }))
+                  }
+                  className={ADMIN_CONTROL_CLASS}
+                >
+                  <option value="draft">Taslak</option>
+                  <option value="published">Yayında</option>
+                </select>
+              </AdminField>
+              <AdminField label="Okuma (dk)">
+                <input
+                  type="number"
+                  min="1"
+                  max="120"
+                  value={postForm.readingMinutes}
+                  onChange={(event) => setPostForm((prev) => ({ ...prev, readingMinutes: event.target.value }))}
+                  className={ADMIN_CONTROL_CLASS}
+                />
+              </AdminField>
+            </div>
+            <AdminField label="Kısa özet">
+              <textarea
+                value={postForm.summary}
+                onChange={(event) => setPostForm((prev) => ({ ...prev, summary: event.target.value }))}
+                className={cn(ADMIN_CONTROL_CLASS, 'min-h-20 py-2')}
+              />
+            </AdminField>
+            <AdminField
+              label="Kapak görseli"
+              hint={uploading ? 'Yükleniyor...' : 'JPEG, PNG, WebP, AVIF veya GIF; en fazla 5 MB.'}
+              after={
+                postForm.coverImageUrl ? (
+                  <div className="relative mt-3 aspect-[16/8] overflow-hidden rounded-card border border-line">
+                    <Image src={postForm.coverImageUrl} alt="Kapak görseli önizlemesi" fill unoptimized className="object-cover" />
+                  </div>
+                ) : null
+              }
+            >
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/avif,image/gif"
+                disabled={uploading}
+                onChange={(event) => void handleUpload(event, 'posts')}
+                className={cn(ADMIN_CONTROL_CLASS, 'py-2.5 text-sm')}
+              />
+            </AdminField>
+            <div className="grid gap-4 xl:grid-cols-2">
+              <AdminField label="Yazı (Markdown)">
+                <textarea
+                  value={postForm.content}
+                  onChange={(event) => setPostForm((prev) => ({ ...prev, content: event.target.value }))}
+                  className={cn(ADMIN_CONTROL_CLASS, 'min-h-96 py-2 font-mono text-sm')}
+                />
+              </AdminField>
+              <div>
+                <p className="mb-2 text-sm font-semibold text-ink">Önizleme</p>
+                <div className="min-h-96 rounded-btn border border-line bg-page p-4 text-ink">
+                  {postForm.content ? (
+                    <MarkdownPreview content={postForm.content} tone="light" />
+                  ) : (
+                    <p className="text-sm text-muted">Yazdıkça önizleme burada görünür.</p>
+                  )}
+                </div>
+              </div>
+            </div>
+            <Button type="submit" disabled={savingPost || uploading} className="w-full">
+              {savingPost ? 'Kaydediliyor...' : editing ? 'Yazıyı Güncelle' : 'Yazıyı Oluştur'}
+            </Button>
+          </form>
+
+          <section aria-labelledby="author-posts-heading" className="rounded-card border border-line bg-white p-6">
+            <h2 id="author-posts-heading" className="text-lg font-extrabold tracking-tight text-ink">
+              Yazılarım
+            </h2>
+            {!loaded ? (
+              <p className="mt-4 text-sm text-muted" role="status">
+                Yükleniyor...
+              </p>
+            ) : posts.length === 0 ? (
+              <AdminEmptyState className="mt-4" title="Henüz yazı yok" description="İlk yazını soldaki formdan oluştur." />
+            ) : (
+              <ul className="mt-4 divide-y divide-line">
+                {posts.map((post) => (
+                  <li key={post.id} className="py-4 first:pt-0 last:pb-0">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-xs text-muted">{formatDate(post.published_at || post.created_at)}</p>
+                        <h3 className="mt-1 font-bold leading-snug text-ink">{post.title}</h3>
+                      </div>
+                      <AdminStatusBadge
+                        status={post.status}
+                        label={post.status === 'published' ? 'Yayında' : 'Taslak'}
+                        tone={post.status === 'published' ? 'green' : 'yellow'}
+                      />
+                    </div>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <Button type="button" size="md" variant="outline" onClick={() => editPost(post)}>
+                        Düzenle
+                      </Button>
+                      <Button
+                        type="button"
+                        size="md"
+                        variant="danger"
+                        disabled={busyPostId === post.id}
+                        onClick={() => void deletePost(post)}
+                      >
+                        Sil
+                      </Button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* --------------------------------------------------------------------- root */
+
+function CornerAuthorPanelInner({ slug, mode }: Props) {
+  const router = useRouter();
+  const toast = useAdminToast();
+  const [status, setStatus] = useState<SessionStatus>('checking');
+  const [expired, setExpired] = useState(false);
+  const panelPath = `/authors/${slug}/panel`;
+
+  useEffect(() => {
+    let cancelled = false;
+    adminFetch<{ authenticated?: boolean }>(withSlug('/api/corner-author-verify', slug), { skipAuthRedirect: true })
+      .then((payload) => {
+        if (cancelled) return;
+        if (payload.authenticated && mode === 'login') {
+          router.replace(panelPath);
+          return;
+        }
+        setStatus(payload.authenticated ? 'authed' : 'anonymous');
+      })
+      .catch(() => {
+        if (!cancelled) setStatus('anonymous');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [mode, panelPath, router, slug]);
+
+  const handleSessionLost = useCallback(() => {
+    setExpired(true);
+    setStatus('anonymous');
+  }, []);
+
+  async function handleLogout() {
+    try {
+      await adminFetch('/api/corner-author-verify', { method: 'DELETE', skipAuthRedirect: true });
+    } catch {
+      // The cookie is HttpOnly; the UI forgets the session either way.
+    }
+    setExpired(false);
+    setStatus('anonymous');
+    toast.info('Çıkış yapıldı.');
+  }
+
+  if (status === 'checking') {
+    return (
+      <div className="flex min-h-[60vh] items-center justify-center bg-page text-sm text-muted" role="status">
+        Oturum kontrol ediliyor...
+      </div>
     );
   }
 
+  if (status === 'anonymous' || mode === 'login') {
+    return (
+      <AuthorLoginCard
+        slug={slug}
+        expired={expired}
+        onLoggedIn={() => {
+          setExpired(false);
+          if (mode === 'login') router.push(panelPath);
+          else setStatus('authed');
+        }}
+      />
+    );
+  }
+
+  return <AuthorPanel slug={slug} onSessionLost={handleSessionLost} onLogout={() => void handleLogout()} />;
+}
+
+/** Blog yazarı girişi (`mode="login"`) ve paneli (`mode="panel"`); oturum HttpOnly `a101_author` çerezidir. */
+export default function CornerAuthorPanelClient(props: Props) {
   return (
-    <div className="min-h-screen bg-black text-white">
-      <section className="border-b border-white/10">
-        <div className="container flex flex-wrap items-center justify-between gap-4 py-8">
-          <div>
-            <h1 className="text-3xl font-bold">Köşe Paneli</h1>
-            <p className="mt-2 text-sm text-white/68">/{slug} sayfanız ve yazılarınız.</p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Link href={`/${slug}`} target="_blank" className="rounded-full border border-white/10 px-4 py-2 text-xs text-white/80">Sayfayı aç</Link>
-            <button onClick={() => { clearPassword(slug); setAuthed(false); }} className="rounded-full border border-red-400/20 bg-red-500/10 px-4 py-2 text-xs text-red-100">Çıkış Yap</button>
-          </div>
-        </div>
-      </section>
-      <section className="container space-y-6 py-8">
-        {(message || error) ? <div className={cn('rounded-xl border px-4 py-3 text-sm', error ? 'border-red-400/25 bg-red-500/10 text-red-100' : 'border-emerald-400/25 bg-emerald-500/10 text-emerald-100')}>{error || message}</div> : null}
-
-        <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-          <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4"><div className="text-xs text-white/55">Toplam yazı</div><div className="mt-1 text-2xl font-black">{posts.length}</div></div>
-          <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4"><div className="text-xs text-white/55">Yayında</div><div className="mt-1 text-2xl font-black">{publishedCount}</div></div>
-          <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4"><div className="text-xs text-white/55">Taslak</div><div className="mt-1 text-2xl font-black">{posts.length - publishedCount}</div></div>
-          <button type="button" onClick={() => setPostForm(emptyPostForm)} className="rounded-xl border border-google-yellow/25 bg-google-yellow/10 p-4 text-left text-google-yellow"><div className="text-xs">Yeni yazı</div><div className="mt-1 text-sm font-bold">Formu temizle</div></button>
-        </div>
-
-        <form onSubmit={saveProfile} className="rounded-2xl border border-white/10 bg-white/[0.03] p-5">
-          <h2 className="text-xl font-bold">Profil</h2>
-          <div className="mt-4 grid gap-4 md:grid-cols-[1fr_1fr_auto] md:items-start">
-            <input value={profileForm.displayName} onChange={(event) => setProfileForm((prev) => ({ ...prev, displayName: event.target.value }))} placeholder="Profil adı" className="rounded-lg border border-white/10 bg-white/[0.05] px-3 py-2 text-sm outline-none focus:border-google-blue" />
-            <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={(event) => void handleUpload(event, 'profile')} className="rounded-lg border border-white/10 bg-white/[0.05] px-3 py-2 text-sm" />
-            {profileForm.avatarImageUrl ? <div className="relative h-14 w-14 overflow-hidden rounded-full border border-white/10"><Image src={profileForm.avatarImageUrl} alt="Profil" fill unoptimized className="object-cover" /></div> : null}
-          </div>
-          <textarea maxLength={CORNER_SHORT_BIO_MAX_LENGTH} value={profileForm.shortBio} onChange={(event) => setProfileForm((prev) => ({ ...prev, shortBio: event.target.value }))} placeholder="Kısa profil metni" className="mt-4 min-h-20 w-full rounded-lg border border-white/10 bg-white/[0.05] px-3 py-2 text-sm outline-none focus:border-google-blue" />
-          <button disabled={loading || uploading} className="mt-4 rounded-lg bg-google-blue px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60">Profili Kaydet</button>
-        </form>
-
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
-          <form onSubmit={savePost} className="rounded-2xl border border-white/10 bg-white/[0.03] p-5">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-xl font-bold">{editing ? 'Yazıyı Düzenle' : 'Yeni Yazı'}</h2>
-              {editing ? <button type="button" onClick={() => setPostForm(emptyPostForm)} className="rounded-full border border-white/10 px-3 py-1.5 text-xs">Yeni yazı</button> : null}
-            </div>
-            <div className="mt-4 grid gap-4 md:grid-cols-[1fr_160px_120px]">
-              <input value={postForm.title} onChange={(event) => setPostForm((prev) => ({ ...prev, title: event.target.value }))} placeholder="Başlık" className="rounded-lg border border-white/10 bg-white/[0.05] px-3 py-2 text-sm outline-none focus:border-google-blue" />
-              <select value={postForm.status} onChange={(event) => setPostForm((prev) => ({ ...prev, status: event.target.value }))} className="rounded-lg border border-white/10 bg-white/[0.05] px-3 py-2 text-sm outline-none focus:border-google-blue">
-                <option value="draft" className="bg-black">Taslak</option>
-                <option value="published" className="bg-black">Yayında</option>
-              </select>
-              <input value={postForm.readingMinutes} onChange={(event) => setPostForm((prev) => ({ ...prev, readingMinutes: event.target.value }))} placeholder="Dakika" className="rounded-lg border border-white/10 bg-white/[0.05] px-3 py-2 text-sm outline-none focus:border-google-blue" />
-            </div>
-            <textarea value={postForm.summary} onChange={(event) => setPostForm((prev) => ({ ...prev, summary: event.target.value }))} placeholder="Kısa özet" className="mt-4 min-h-20 w-full rounded-lg border border-white/10 bg-white/[0.05] px-3 py-2 text-sm outline-none focus:border-google-blue" />
-            <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={(event) => void handleUpload(event, 'posts')} className="mt-4 w-full rounded-lg border border-white/10 bg-white/[0.05] px-3 py-2 text-sm" />
-            {postForm.coverImageUrl ? <div className="relative mt-4 aspect-[16/8] overflow-hidden rounded-xl border border-white/10"><Image src={postForm.coverImageUrl} alt="Kapak" fill unoptimized className="object-cover" /></div> : null}
-            <div className="mt-4 grid gap-4 xl:grid-cols-2">
-              <textarea value={postForm.content} onChange={(event) => setPostForm((prev) => ({ ...prev, content: event.target.value }))} placeholder="Uzun yazı" className="min-h-96 rounded-lg border border-white/10 bg-white/[0.05] px-3 py-2 font-mono text-sm outline-none focus:border-google-blue" />
-              <div className="min-h-96 rounded-lg border border-white/10 bg-white/[0.02] p-4"><MarkdownPreview content={postForm.content} /></div>
-            </div>
-            <button disabled={loading || uploading} className="mt-4 w-full rounded-xl bg-google-yellow px-4 py-3 text-sm font-semibold text-black disabled:opacity-60">{loading ? 'Kaydediliyor...' : editing ? 'Yazıyı Güncelle' : 'Yazıyı Oluştur'}</button>
-          </form>
-
-          <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-5">
-            <h2 className="text-xl font-bold">Yazılarım</h2>
-            <div className="mt-4 space-y-3">
-              {posts.map((post) => (
-                <div key={post.id} className="rounded-xl border border-white/10 bg-black/20 p-4">
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <div className="text-xs text-white/45">{post.status === 'published' ? 'Yayında' : 'Taslak'} · {formatDate(post.published_at || post.created_at)}</div>
-                      <h3 className="mt-1 font-bold leading-snug">{post.title}</h3>
-                    </div>
-                    <span className={cn('rounded-full px-2 py-1 text-[10px]', post.status === 'published' ? 'bg-emerald-500/15 text-emerald-100' : 'bg-white/10 text-white/65')}>{post.status === 'published' ? 'Yayında' : 'Taslak'}</span>
-                  </div>
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    <button type="button" onClick={() => editPost(post)} className="rounded-full border border-google-yellow/25 bg-google-yellow/10 px-3 py-1.5 text-xs text-google-yellow">Düzenle</button>
-                    <button type="button" onClick={() => void deletePost(post)} className="rounded-full border border-red-400/20 bg-red-500/10 px-3 py-1.5 text-xs text-red-100">Sil</button>
-                  </div>
-                </div>
-              ))}
-              {!loading && posts.length === 0 ? <div className="rounded-xl border border-white/10 p-6 text-center text-sm text-white/60">Henüz yazı yok.</div> : null}
-            </div>
-          </div>
-        </div>
-      </section>
-    </div>
+    <AdminToastProvider>
+      <AdminConfirmProvider>
+        <CornerAuthorPanelInner {...props} />
+      </AdminConfirmProvider>
+    </AdminToastProvider>
   );
 }

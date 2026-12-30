@@ -12,7 +12,7 @@ npm run lint     # Run ESLint (must be clean before deploy/push)
 npm run test:unit # Run Vitest unit tests
 ```
 
-Use Node.js 20 and `npm` for all package operations. Do not use `bun` or `yarn`.
+Use Node.js 24 (`.nvmrc`; `engines` allows 24-26) and `npm` for all package operations. Do not use `bun` or `yarn`.
 
 ## Project Snapshot
 
@@ -64,14 +64,14 @@ Tool page structure (shared shell in `components/tools/`):
 2. `ToolPanel` (band panel) holding `ToolProgress` ("Soru X / Y") and `ToolQuestionCard` (`data-pw="tool-question-card"`) with `ToolOption` buttons, or the calculator form (`components/calc/*` fields)
 3. Results in featured cards (`Card variant="featured"`) with hairline metric grids
 4. `ToolInfoBand` (dark band: "Bu araç neden var?" / "Bu araç kim için?"), then sources/related tools, `ToolFaq` (accordion), legal note
-Config-driven tools render all of this through `ToolPageScaffold` + `ToolExperience`. Tools are login-gated: `ToolPageScaffold` (config-driven) and `ToolAccessGate` (the hand-written tool pages) show `ToolIntroPanel` to anonymous visitors, with a `/giris?next=<path>` CTA, and the interactive tool only to signed-in users. Keep `data-pw` hooks and the texts e2e specs select on.
+Config-driven tools render all of this through `ToolPageScaffold` + `ToolExperience`. Every tool is listed once in `lib/tools/registry.ts` (sitemap, gated routes, `llms.txt` and `/ai/*.json` derive from it; `access` is `login` or `after-3`). Calculators (`access: 'login'`: maaş, StepStone, vatandaşlık testi, para transferi) are gated on the server: `ToolPageScaffold` / `ToolAccessGate` show `ToolIntroPanel` with a `/giris?next=<path>` CTA to anonymous visitors. Questionnaires (`access: 'after-3'`) are static pages that open the first 3 questions to everyone, then show the inline login gate (`components/tools/questionnaire-gate.tsx`, `lib/tools/gate.ts`); answers stay in sessionStorage. Tatil planners are public. Keep `data-pw` hooks and the texts e2e specs select on.
 
 ## DevUser Dashboard (`app/(devuser)/devuser/`)
 
 - Use `DevUserShell` with `frameVariant` prop (`default`, `compact`, `wide`)
 - Typical page pattern: server `page.tsx` imports client `*Client.tsx`
-- Pages include: `cvopt`, `disad`, `discussion`, `du`, `e1`, `e1a`, `e2`, `e2a`, `gelismeler`, `list`, `news`, `profile-edit`, `promote`, `reset-password`, `summary`, `survey`, `tavla`, `typing`, `ubt`, `vct`
-- `ubt/page.tsx` redirects to `/admin`
+- Pages include: `cvopt`, `dev`, `devuserprofile`, `discussion`, `du`, `founder`, `founder-survey`, `gelismeler`, `list`, `news`, `profile-edit`, `promote`, `reset-password`, `summary`, `survey`
+- Removed pages (`ubt`, `dad`, `devuseradmin`, `disad`, `devuser`, `devuserlist`, `e1`, `e1a`, `e2`, `e2a`, `tavla`, `typing`, `vct`) 308 in one hop via `lib/seo/devuser-legacy-redirects.ts`; do not recreate them
 
 ## Admin Panel (`app/admin/`)
 
@@ -83,25 +83,24 @@ Config-driven tools render all of this through `ToolPageScaffold` + `ToolExperie
 - Software Hub sections live in `components/admin/softwareHub/`
 - Bottom actions should use `Link`, not `<a>`
 
-Admin auth (`lib/admin/adminAuth.ts`):
-- Simple mode: `ADMIN_PANEL_PASSWORD`
-- DB mode: `admin_api_keys` table with PBKDF2 hash checks
-- Rate limit: 12 attempts / 15 min, then 30 min block
-- Service client uses `NEXT_PUBLIC_SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY`
+Admin auth (`lib/admin/adminAuth.ts`, `lib/admin/session.ts`):
+- Login: `POST /api/admin/session` checks the password (simple mode `ADMIN_PANEL_PASSWORD`, DB mode `admin_api_keys` with PBKDF2) and sets the signed HttpOnly `a101_admin` cookie (SameSite=Strict, 8 h; key `ADMIN_SESSION_SECRET`, else derived from the service key). `GET` reports the session, `DELETE` logs out. No password in sessionStorage, no `x-admin-key` header
+- `CORNER_ADMIN_PASSWORD` also logs in at `/admin` with the `corner` scope (blog section only); blog authors use their own `a101_author` cookie (`/api/corner-author-verify`)
+- Login rate limit per IP (right-most `X-Forwarded-For`): 12 attempts / 15 min, then 30 min block, plus a global cap of 50 failures / 15 min; counters in `admin_auth_attempts` with an in-memory fallback (`lib/admin/loginLimiters.ts`)
+- Admin API routes wrap their handlers in `withAdmin` / `withCornerAdmin` (`lib/admin/withAuth.ts`): session check, same-origin check for writes (`lib/admin/sameOrigin.ts`), and an `admin_audit_log` row after every successful write (`lib/admin/audit.ts`)
+- Admin client code calls APIs through `adminFetch` (`lib/admin/adminFetch.ts`): expired sessions go back to login, Retry-After and errors become Turkish messages
+- Writes use the service client (`NEXT_PUBLIC_SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY`); raw DB errors never reach the client
+- Every admin API route is covered by `e2e/smoke/admin-guards.spec.ts`, which discovers them from `app/api`; login/session endpoints are listed there as public by design
 
-Admin API routes require `isAdminAuthorized(req)`:
-- `admin-auth-verify/`
-- `devuser-admin-list/`
-- `devuser-admin-update/`
-- `participant-admin-list/`
-- `participant-admin-action/`
-- `participant-admin-bracket-action/`
-- `devuser-dis-admin-list/`
-- `devuser-dis-admin-action/`
-- `news-admin-list/`
-- `news-admin-action/`
-- `meeting-attendance-admin-list/`
-- `meeting-attendance-reset/`
+## Security Helpers
+
+- Public write endpoints call `enforceRateLimit(headers, PUBLIC_WRITE_LIMITS.<name>)` from `lib/security/rate-limit.ts` (DB RPC `rate_limit_hit`, in-memory fallback) and return errors through `publicErrorResponse()` (`lib/api/public-error.ts`): log the real error, send a generic Turkish message
+- Client IP and IP hashing: `lib/security/client-ip.ts` (right-most `X-Forwarded-For`, keyed hash with `IP_HASH_SALT`); never store raw IPs
+- Founder survey links carry an HMAC token (`lib/security/founder-token.ts`, key `FOUNDER_VOTE_SECRET` or the service key)
+- DevUser rows pass through `stripPrivateColumns()` (`lib/devuser/private-columns.ts`) before leaving the server
+- CSP is enforced in `next.config.ts`; violations are reported to `/api/csp-report` (server log `[csp-violation]`). Add a new third-party origin to the matching directive before using it. `'unsafe-inline'` stays in `script-src` because nonces would disable ISR
+- Analytics never load on `/admin`, `/devuser/*`, `/kose-panel/*` and `/kose-giris/*` (`lib/analytics/private-paths.ts`)
+- Migrations: check `supabase/MIGRATIONS_STATUS.md` before running anything; live DB writes are dry-run first (BEGIN…ROLLBACK), then committed with `set local lock_timeout = '10s'` and recorded in `supabase_migrations.schema_migrations`
 
 ## Supabase Clients
 
@@ -118,7 +117,7 @@ components/
 |- site/        # Public page blocks (Corteqs layout): SplitHero, PageHead, SectionHeader,
 |               # IntentStrip, ServiceGrid/Tile, MediaCard, PhotoCard/Tile, ColorTile,
 |               # Accordion, StepList, StatRow, DarkBand, CtaRow, FilterPanel, Chip, ArrowLink, tones
-|- ui/          # Button (href/external/arrow), Card, Container (1280px), Section (tone), Badge
+|- ui/          # Button (href/external/arrow), Card, Container (1280px), Section (tone)
 |- tools/       # Tool shell: ToolHero, ToolPanel, ToolProgress, ToolQuestionCard, ToolOption, ToolInfoBand, ToolFaq
 |- calc/        # Form controls for calculator tools
 |- home/        # Home page sections
@@ -179,7 +178,8 @@ Key variables:
 - `SUPABASE_SERVICE_ROLE_KEY` (admin APIs)
 - `ADMIN_PANEL_PASSWORD`
 - `IP_HASH_SALT`
-- `DEVUSER_AUTH_SECRET`
+- `ADMIN_SESSION_SECRET` (optional; signs the admin session cookie)
+- `FOUNDER_VOTE_SECRET` (optional; signs founder survey links)
 - `NEXT_PUBLIC_SITE_URL` (default: `https://almanya101.de`)
 - `NEXT_PUBLIC_SITE_NAME` (default: `almanya101`)
 

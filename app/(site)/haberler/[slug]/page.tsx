@@ -20,7 +20,13 @@ interface NewsDetailPageProps {
   }>;
 }
 
-export const dynamic = 'force-dynamic';
+// ISR: each article is rendered on first visit and cached; news writes call
+// revalidatePublicNews(), 5 minutes covers direct ingestion writes.
+export const revalidate = 300;
+
+export function generateStaticParams(): Array<{ slug: string }> {
+  return [];
+}
 
 export async function generateMetadata({ params }: NewsDetailPageProps) {
   const { slug } = await params;
@@ -72,6 +78,7 @@ export default async function NewsDetailPage({ params }: NewsDetailPageProps) {
   return (
     <>
       <ArticleJsonLd
+        type="NewsArticle"
         title={article.title}
         description={article.summary || article.title}
         datePublished={article.publishedAt}

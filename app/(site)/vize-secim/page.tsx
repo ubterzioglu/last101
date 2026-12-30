@@ -1,6 +1,5 @@
 import { createMetadata } from '@/lib/seo/metadata';
 import { BreadcrumbJsonLd, FaqJsonLd, WebPageJsonLd } from '@/components/seo/JsonLd';
-import { ToolAccessGate } from '@/components/tools/ToolIntroPanel';
 import { ToolHero } from '@/components/tools/ToolHero';
 import { ToolInfoBand } from '@/components/tools/ToolInfoBand';
 import { ToolFaq } from '@/components/tools/ToolFaq';
@@ -8,8 +7,8 @@ import VizeClient from './VizeClient';
 import { SITE_URL } from '@/lib/utils/constants';
 
 export const metadata = createMetadata({
-  title: 'Almanya Vize Seçim Aracı',
-  description: 'Hangi Almanya vizesine başvurmanız gerektiğini 10-13 soruyla öğrenin. EU Mavi Kart, Fachkräftevisa, Chancenkarte, IT Uzmanı Vizesi ve daha fazlası.',
+  title: 'Almanya Vize Seçim Aracı: Sana Uygun Vize Türünü Bul',
+  description: 'Hangi Almanya vizesine başvurman gerektiğini dallanan kısa sorularla öğren: EU Mavi Kart, Fachkräftevisa, Chancenkarte, BT uzmanı vizesi ve daha fazlası.',
   path: '/vize-secim',
 });
 
@@ -17,17 +16,17 @@ const FAQ_ITEMS = [
   {
     question: 'Almanya vize seçim aracı nasıl çalışır?',
     answer:
-      '10-13 kısa soruyla mesleğinizi, eğitim durumunuzu, iş teklifinizin olup olmadığını ve maaş beklentinizi ölçer; ardından size en uygun Almanya çalışma izni veya vize türünü (EU Mavi Kart, Fachkräftevisa, Chancenkarte, IT Uzmanı Vizesi vb.) önerir. Sonuç anında görünür ve kişisel veri saklanmaz.',
+      'Dallanan kısa sorularla amacını, eğitim durumunu, iş teklifin olup olmadığını ve maaş beklentini ölçer; ardından sana en uygun Almanya çalışma izni veya vize türünü (EU Mavi Kart, Fachkräftevisa, Chancenkarte, BT uzmanı vizesi vb.) önerir. İlk 3 soru girişsiz açıktır; sonucu görmek için ücretsiz giriş yeterlidir. Yanıtların sunucumuza gönderilmez.',
   },
   {
     question: 'EU Mavi Kart (Blaue Karte EU) kimler için uygulanabilir?',
     answer:
-      'EU Mavi Kart, Almanya\'da tanınan bir üniversite diplomasına sahip ve Almanya\'da iş teklifi bulunan yabancı uyruklu nitelikli çalışanlar için tasarlanmıştır. 2024 itibarıyla yıllık brüt maaş eşiği genel meslekler için yaklaşık 45.300 Euro, mühendislik/BT/tıp gibi şortaj meslekleri için yaklaşık 41.000 Euro\'dur. Mavi Kart, 21 ay sonra kalıcı oturma iznine (Niederlassungserlaubnis) başvuru hakkı tanır.',
+      'EU Mavi Kart, Almanya\'da tanınan bir üniversite diplomasına sahip ve Almanya\'da iş teklifi bulunan yabancı uyruklu nitelikli çalışanlar için tasarlanmıştır. 2026\'da yıllık brüt maaş eşiği genel meslekler için 50.700 Euro; mühendislik, BT, tıp gibi kıtlık meslekleri ve son üç yılda mezun olanlar için 45.934,20 Euro\'dur. 2027 eşikleri henüz duyurulmadı. Mavi Kart, B1 Almanca ile 21 ay, aksi halde 27 ay sonra kalıcı oturma iznine (Niederlassungserlaubnis) başvuru hakkı tanır.',
   },
   {
     question: 'Chancenkarte (Fırsat Kartı) nedir, kimler başvurabilir?',
     answer:
-      'Chancenkarte, 2024\'te yürürlüğe giren ve iş teklifi olmaksızın Almanya\'ya gelerek iş aramanıza olanak tanıyan puanlı bir vize türüdür. Başvurmak için tanınan bir diploma ve puanlama sisteminden en az 6 puan almanız gerekir; puanlar dil bilgisi, deneyim, yaş ve Almanya bağlantısı gibi kriterlerden elde edilir. Bir yıl süreyle Almanya\'da iş arayabilir, bu süre içinde haftada 20 saate kadar çalışabilirsiniz.',
+      'Chancenkarte, 2024\'te yürürlüğe giren ve iş teklifi olmaksızın Almanya\'ya gelerek iş aramana olanak tanıyan puanlı bir vize türüdür. Diploman Almanya\'da tam denk sayılıyorsa puan gerekmez. Aksi halde alındığı ülkede devletçe tanınan en az iki yıllık meslek eğitimi veya üniversite diploması, en az A1 Almanca ya da B2 İngilizce ve puan sisteminden en az 6 puan gerekir; puanlar dil bilgisi, deneyim, yaş ve Almanya bağlantısı gibi kriterlerden gelir. Bir yıl süreyle Almanya\'da iş arayabilir, bu süre içinde haftada 20 saate kadar çalışabilirsin.',
   },
   {
     question: 'Almanya çalışma vizesi için hangi belgeler gerekir?',
@@ -37,7 +36,7 @@ const FAQ_ITEMS = [
 ];
 
 const INTRO =
-  'Hangi Almanya vizesine başvurmanız gerektiğini 10-13 soruyla öğrenin. EU Mavi Kart, Fachkräftevisa, Chancenkarte, IT Uzmanı Vizesi ve daha fazlası.';
+  'Hangi Almanya vizesine başvurman gerektiğini dallanan kısa sorularla öğren: EU Mavi Kart, Fachkräftevisa, Chancenkarte, BT uzmanı vizesi ve daha fazlası.';
 
 const STATS = [
   { value: '8', label: 'amaç kategorisi' },
@@ -45,14 +44,14 @@ const STATS = [
 ];
 
 const HOW_IT_WORKS = [
-  'Dallanmalı sorularla profilinize en uygun vize tipini belirler.',
-  '8 amaç kategorisi, 12+ farklı vize sonucu ve adım adım rehber.',
-  'Sonuç bilgilendirme amaçlıdır; kesin karar için göçmenlik danışmanına başvurunuz.',
-  'Kaynak: 2024/2025 Almanya göçmenlik mevzuatı (AufenthG, Fachkräfteeinwanderungsgesetz).',
+  'Almanya\'ya gitme amacını seç; sonraki sorular bu seçime göre dallanır.',
+  'İlk 3 soruyu girişsiz yanıtla; devam etmek ve sonucu görmek için ücretsiz giriş yap.',
+  'Sonuçta önerilen vize türünü, temel şartları ve sonraki adımları gör.',
+  'Kesin karar için resmî kaynakları ve gerekirse bir göç danışmanını kullan (AufenthG, Fachkräfteeinwanderungsgesetz).',
 ];
 
 const WHY =
-  "Almanya'ya göç etmek isteyenler için en büyük belirsizliklerden biri hangi vize türüne başvurmaları gerektiğidir. EU Mavi Kart, Fachkräftevisa, Chancenkarte, BT Uzmanı Vizesi, Ausbildung, Serbest Meslek, Dil Kursu… Her birinin farklı şartları ve süreçleri var. Bu araç, eğitim durumu, iş teklifi, maaş, deneyim ve hedef gibi temel değişkenleri sorarak size en uygun vize yolunu belirler ve ne yapmanız gerektiğini adım adım açıklar.";
+  "Almanya'ya göç etmek isteyenler için en büyük belirsizliklerden biri hangi vize türüne başvurmaları gerektiğidir. EU Mavi Kart, Fachkräftevisa, Chancenkarte, BT Uzmanı Vizesi, Ausbildung, Serbest Meslek, Dil Kursu… Her birinin farklı şartları ve süreçleri var. Bu araç, eğitim durumu, iş teklifi, maaş, deneyim ve hedef gibi temel değişkenleri sorarak sana en uygun vize yolunu belirler ve ne yapman gerektiğini adım adım açıklar.";
 
 export default function VizeSecimPage() {
   const pageUrl = new URL('/vize-secim', SITE_URL).toString();
@@ -61,7 +60,7 @@ export default function VizeSecimPage() {
     <>
       <WebPageJsonLd
         title="Almanya Vize Seçim Aracı"
-        description="Hangi Almanya vizesine başvurmanız gerektiğini 10-13 soruyla öğrenin. EU Mavi Kart, Fachkräftevisa, Chancenkarte, IT Uzmanı Vizesi ve daha fazlası."
+        description="Hangi Almanya vizesine başvurman gerektiğini 10-13 soruyla öğren: EU Mavi Kart, Fachkräftevisa, Chancenkarte, BT Uzmanı Vizesi ve daha fazlası."
         url={pageUrl}
       />
       <BreadcrumbJsonLd
@@ -75,24 +74,9 @@ export default function VizeSecimPage() {
         title="Almanya Vize Seçim Aracı"
         intro={INTRO}
         stats={STATS}
-        howItWorksTitle="Nasıl Çalışır?"
         howItWorks={HOW_IT_WORKS}
       />
-      <ToolAccessGate
-        intro={{
-          title: 'Almanya Vize Seçim Aracı',
-          description:
-            '10-13 kısa soruyla mesleğini, eğitim durumunu, iş teklifin olup olmadığını ve maaş beklentini değerlendirir; sana en uygun Almanya çalışma izni veya vize türünü önerir.',
-          highlights: [
-            'EU Mavi Kart, Fachkräftevisa, Chancenkarte ve IT Uzmanı Vizesi gibi güncel izin türlerini karşılaştırır.',
-            'Profiline göre hangi vize yolunun gerçekçi olduğunu gerekçesiyle gösterir.',
-            'Sonuç anında görünür; kişisel veri saklanmaz, hukuki danışmanlık yerine geçmez.',
-          ],
-          toolPath: '/vize-secim',
-        }}
-      >
-        <VizeClient />
-      </ToolAccessGate>
+      <VizeClient />
       <ToolInfoBand why={WHY} />
       <ToolFaq name="vize-secim-sss" items={FAQ_ITEMS} />
     </>

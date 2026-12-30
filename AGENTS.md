@@ -22,9 +22,9 @@ Start with [README.md](./README.md) for setup and [docs/README.md](./docs/README
 | Route Group | Purpose | Auth |
 |-------------|---------|------|
 | `app/(marketing)/` | Public marketing pages | No |
-| `app/(site)/` | Interactive tools | No |
+| `app/(site)/` | Interactive tools | Calculators need login; questionnaires open 3 questions (`lib/tools/registry.ts`) |
 | `app/(devuser)/` | User dashboard | Supabase Auth |
-| `app/admin/` | Admin panel | Admin authorization |
+| `app/admin/` | Admin panel | Signed `a101_admin` session cookie; API routes use `withAdmin` |
 
 `app/(devuser)/devuser/<page>` maps to `/devuser/<page>`; route-group names do not appear in URLs.
 
@@ -32,6 +32,11 @@ Start with [README.md](./README.md) for setup and [docs/README.md](./docs/README
 - Dashboard pages use `DevUserShell` wrapper with `frameVariant` prop
 - Pattern: `page.tsx` (Server) imports `*Client.tsx` (Client with 'use client')
 - Available frameVariants: `'default' | 'compact' | 'wide'`
+
+### Security
+- Public write APIs: `enforceRateLimit()` (`lib/security/rate-limit.ts`) and `publicErrorResponse()` (`lib/api/public-error.ts`); IPs only hashed (`lib/security/client-ip.ts`)
+- CSP is enforced (`next.config.ts`, reports to `/api/csp-report`); add new third-party origins there first
+- Check `supabase/MIGRATIONS_STATUS.md` before any migration; dry-run live DB writes first
 
 ### Three Supabase Clients (different purposes!)
 - Browser: `import { createClient } from '@/lib/supabase/client'`
@@ -58,7 +63,7 @@ npm run lint     # Run ESLint
 npm run test:unit # Run Vitest
 ```
 
-Use Node.js 20 and `npm` (not bun or yarn) for all package operations. Keep real credentials in `.env.local` or deployment secrets; `.env.example` is a template.
+Use Node.js 24 (`.nvmrc`) and `npm` (not bun or yarn) for all package operations. Keep real credentials in `.env.local` or deployment secrets; `.env.example` is a template.
 
 ## Deployment
 

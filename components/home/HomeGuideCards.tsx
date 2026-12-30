@@ -31,7 +31,7 @@ export const HOME_GUIDE_CARDS: AccordionItem[] = [
           listelemek yerine, kullanıcıyı <strong>günlük hayatta en çok etkileyecek başlıklara</strong> doğrudan yönlendiren bir yapı kurduk.
         </p>
         <p>
-          Eğer hedefiniz yeni bir başlangıcı daha az stresle yönetmekse, önce{' '}
+          Hedefin yeni bir başlangıcı daha az stresle yönetmekse, önce{' '}
           <Link href="/almanyada-yasam" className={LINK_CLASS}>
             Almanya&apos;da yaşam rehberi
           </Link>{' '}

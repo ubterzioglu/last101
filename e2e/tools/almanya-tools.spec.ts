@@ -30,8 +30,12 @@ async function walkToResult(page: import('@playwright/test').Page, pick: 'first'
   await expect(result).toBeVisible();
 }
 
+// Answers until the questionnaire result shows; the question count comes from
+// the survey config (20 for almanyaya-hazir-misin), so it is not hard-coded.
 async function walkQuestionnaire(page: import('@playwright/test').Page) {
-  for (let step = 0; step < 15; step += 1) {
+  const result = page.getByTestId('questionnaire-result');
+  for (let step = 0; step < 40; step += 1) {
+    if (await result.isVisible().catch(() => false)) return;
     await page.getByTestId('questionnaire-option').first().click();
   }
 }

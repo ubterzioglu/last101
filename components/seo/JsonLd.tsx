@@ -41,6 +41,8 @@ interface WebPageJsonLdProps {
   type?: WebPageType;
   /** Optional main entity node (Person, Organization, ItemList...). */
   mainEntity?: JsonLdNode;
+  /** Speakable selectors, set on this WebPage node itself (no second WebPage node). */
+  speakable?: { cssSelector?: string[]; xpath?: string[] };
 }
 
 interface FaqItem {
@@ -188,6 +190,7 @@ export function buildWebPageJsonLd({
   dateModified,
   type = 'WebPage',
   mainEntity,
+  speakable,
 }: WebPageJsonLdProps): JsonLdNode {
   return {
     '@context': 'https://schema.org',
@@ -201,6 +204,15 @@ export function buildWebPageJsonLd({
     ...(dateModified && { dateModified }),
     isPartOf: { '@id': WEBSITE_ID },
     ...(mainEntity ? { mainEntity } : {}),
+    ...(speakable
+      ? {
+          speakable: {
+            '@type': 'SpeakableSpecification',
+            ...(speakable.cssSelector ? { cssSelector: speakable.cssSelector } : {}),
+            ...(speakable.xpath ? { xpath: speakable.xpath } : {}),
+          },
+        }
+      : {}),
   };
 }
 
@@ -280,7 +292,7 @@ export function BreadcrumbJsonLd({ items }: { items: BreadcrumbItem[] }) {
       '@type': 'ListItem',
       position: index + 1,
       name: item.name,
-      item: item.url,
+      item: absoluteUrl(item.url),
     })),
   };
 
@@ -325,8 +337,8 @@ export interface ArticleJsonLdProps {
   url: string;
   /** Cover URL; placeholder covers are replaced with the OG banner. */
   image?: string | null;
-  /** 'BlogPosting' for blog posts; default 'Article'. */
-  type?: 'Article' | 'BlogPosting';
+  /** 'BlogPosting' for blog posts, 'NewsArticle' for /haberler; default 'Article'. */
+  type?: 'Article' | 'BlogPosting' | 'NewsArticle';
   articleSection?: string;
   keywords?: readonly string[] | string;
   wordCount?: number;
@@ -409,80 +421,4 @@ export function buildArticleJsonLd({
 
 export function ArticleJsonLd(props: ArticleJsonLdProps) {
   return <JsonLd data={buildArticleJsonLd(props)} />;
-}
-
-interface HowToStep {
-  name: string;
-  text: string;
-}
-
-export function HowToJsonLd({ name, description, steps }: { name: string; description: string; steps: HowToStep[] }) {
-  const data = {
-    '@context': 'https://schema.org',
-    '@type': 'HowTo',
-    name,
-    description,
-    step: steps.map((step, index) => ({
-      '@type': 'HowToStep',
-      position: index + 1,
-      name: step.name,
-      text: step.text,
-    })),
-  };
-
-  return <JsonLd data={data} />;
-}
-
-interface SpeakableJsonLdProps {
-  xpath?: string[];
-  cssSelector?: string[];
-}
-
-export function SpeakableJsonLd({ xpath, cssSelector }: SpeakableJsonLdProps) {
-  const data = {
-    '@context': 'https://schema.org',
-    '@type': 'WebPage',
-    name: SEO_SITE_NAME,
-    url: SITE_URL,
-    speakable: {
-      '@context': 'https://schema.org',
-      '@type': 'SpeakableSpecification',
-      ...(xpath ? { xpath } : {}),
-      ...(cssSelector ? { cssSelector } : {}),
-    },
-  };
-
-  return <JsonLd data={data} />;
-}
-
-/**
- * LocalBusiness Schema (for Germany targeting)
- */
-export function LocalBusinessJsonLd() {
-  const data = {
-    '@context': 'https://schema.org',
-    '@type': 'LocalBusiness',
-    name: SEO_SITE_NAME,
-    description: DEFAULT_META_DESCRIPTION,
-    url: SITE_URL,
-    address: {
-      '@type': 'PostalAddress',
-      addressCountry: 'DE',
-      addressRegion: 'Berlin',
-    },
-    geo: {
-      '@type': 'GeoCoordinates',
-      latitude: 52.520008,
-      longitude: 13.404954,
-    },
-    areaServed: [
-      {
-        '@type': 'Country',
-        name: 'Germany',
-      },
-    ],
-    availableLanguage: ['Turkish', 'German', 'English'],
-  };
-
-  return <JsonLd data={data} />;
 }

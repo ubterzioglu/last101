@@ -1,32 +1,29 @@
 import { NextResponse } from 'next/server';
 import { withAdmin } from '@/lib/admin/withAuth';
+import { adminErrorResponse, serviceNotConfiguredResponse } from '@/lib/admin/errors';
 import { tryCreateServiceClient } from '@/lib/supabase/admin';
 
-export const DELETE = withAdmin(async (request) => {
-  const supabase = tryCreateServiceClient();
-  if (!supabase) {
-    return NextResponse.json({ error: 'Service not configured' }, { status: 503 });
+/** Typed confirmation the client must send (`?confirm=SIFIRLA`) for this bulk wipe. */
+const CONFIRMATION_WORD = 'SIFIRLA';
+
+export const DELETE = withAdmin(async (request, _context, auth) => {
+  if (request.nextUrl.searchParams.get('confirm') !== CONFIRMATION_WORD) {
+    return NextResponse.json({ error: `Onay için "${CONFIRMATION_WORD}" yazılmalı.` }, { status: 400 });
   }
+
+  const supabase = tryCreateServiceClient();
+  if (!supabase) return serviceNotConfiguredResponse();
 
   try {
-    const { error } = await supabase
+    const { error, count } = await supabase
       .from('meeting_attendance')
-      .delete()
-      .not('id', 'is', null); // Delete all records (id is not null)
+      .delete({ count: 'exact' })
+      .not('id', 'is', null);
+    if (error) throw error;
 
-    if (error) {
-      console.error('meeting-attendance-reset delete failed:', error);
-      return NextResponse.json({ error: error.message }, { status: 500 });
-    }
-
-    return NextResponse.json({ ok: true, message: 'Tüm kayıtlar başarıyla silindi' });
+    await auth.audit({ action: 'reset', entityType: 'meeting_attendance', details: { deleted: count ?? 0 } });
+    return NextResponse.json({ ok: true, deleted: count ?? 0 });
   } catch (error) {
-    console.error('meeting-attendance-reset failed:', error);
-    const e = error as Error;
-    return NextResponse.json({ error: e.message || 'Reset failed' }, { status: 500 });
+    return adminErrorResponse(error, 'meeting-attendance-reset');
   }
 });
-
-export async function OPTIONS() {
-  return new NextResponse(null, { status: 204 });
-}

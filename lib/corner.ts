@@ -399,8 +399,7 @@ export async function getPublishedCornerPostBySlug(slug: string): Promise<Public
   // A non-UUID id would only make Postgres fail (22P02) and flood the logs.
   if (!id || !POST_ID_PATTERN.test(id)) return undefined;
 
-  noStore();
-
+  // Cacheable: /blog/[slug] renders with ISR and corner writes call revalidateBlogPaths().
   const supabase = createCornerReadClient();
   if (!supabase) return undefined;
 

@@ -140,6 +140,9 @@ export function SiteAuthorProfile({ content }: SiteAuthorProfileProps) {
         />
         {bioBlocks.length > 0 ? <BioBlocks blocks={bioBlocks} /> : <FallbackBio />}
         <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-1">
+          <ArrowLink href="/yayin-ilkeleri" tone="brand">
+            Yayın ilkelerinin tamamı
+          </ArrowLink>
           <ArrowLink href="/hakkimizda" tone="brand">
             Hakkımızda
           </ArrowLink>

@@ -123,7 +123,7 @@ export const INSURANCE_TYPES: Record<string, InsuranceType> = {
   },
   BUILDING: {
     key: 'BUILDING',
-    title: 'Konut Bina (Wohngebäude) — ev sahibiysen',
+    title: 'Konut Bina (Wohngebäude), ev sahibiysen',
     base: 0,
     mustAt: 7,
     shouldAt: 3,
@@ -135,7 +135,7 @@ export const INSURANCE_TYPES: Record<string, InsuranceType> = {
   },
   PET_LIAB: {
     key: 'PET_LIAB',
-    title: 'Evcil Hayvan Sorumluluk (Tierhalterhaftpflicht) — özellikle köpek',
+    title: 'Evcil Hayvan Sorumluluk (Tierhalterhaftpflicht), özellikle köpek',
     base: 0,
     mustAt: 7,
     shouldAt: 2,

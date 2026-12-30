@@ -6,6 +6,7 @@ import { CookieConsent } from '@/components/analytics/CookieConsent';
 import { Footer } from '@/components/layout/Footer';
 import { Header } from '@/components/layout/Header';
 import { OrganizationJsonLd, WebSiteJsonLd } from '@/components/seo/JsonLd';
+import { getContentAvailability, hiddenSectionHrefs } from '@/lib/content/availability';
 import {
   DEFAULT_KEYWORDS,
   DEFAULT_META_DESCRIPTION,
@@ -15,9 +16,11 @@ import {
   SITE_URL,
 } from '@/lib/utils/constants';
 import { SITE_COLORS } from '@/constants/design-tokens';
+import { INDEX_ROBOTS } from '@/lib/seo/metadata';
 
 const jakarta = Plus_Jakarta_Sans({
-  subsets: ['latin'],
+  // latin-ext carries the Turkish letters (ğ, ş, ı, İ) so they do not fall back.
+  subsets: ['latin', 'latin-ext'],
   display: 'swap',
   variable: '--font-sans',
 });
@@ -64,17 +67,7 @@ export const metadata: Metadata = {
     images: [`${SITE_URL}${DEFAULT_OG_IMAGE}`],
   },
 
-  robots: {
-    index: true,
-    follow: true,
-    googleBot: {
-      index: true,
-      follow: true,
-      'max-video-preview': -1,
-      'max-image-preview': 'large',
-      'max-snippet': -1,
-    },
-  },
+  robots: INDEX_ROBOTS,
 
   manifest: '/manifest.webmanifest',
 
@@ -103,16 +96,28 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: SITE_COLORS.page,
+  // Same as manifest theme_color: the sticky header is the ink band.
+  themeColor: SITE_COLORS.ink.DEFAULT,
   width: 'device-width',
   initialScale: 1,
 };
 
-export default function RootLayout({
+async function loadHiddenSectionHrefs(): Promise<string[]> {
+  try {
+    return hiddenSectionHrefs(await getContentAvailability());
+  } catch {
+    return [];
+  }
+}
+
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // Empty sections (no blog post, no rehber article) stay out of the menus.
+  const hiddenHrefs = await loadHiddenSectionHrefs();
+
   return (
     <html lang="tr" className={jakarta.variable}>
       <head>
@@ -127,11 +132,11 @@ export default function RootLayout({
           Ana içeriğe atla
         </a>
 
-        <Header />
+        <Header hiddenHrefs={hiddenHrefs} />
         <main id="main-content" className="flex-grow">
           {children}
         </main>
-        <Footer />
+        <Footer hiddenHrefs={hiddenHrefs} />
         {/* İzleme betikleri yalnızca açık analitik izin sonrası yüklenir. */}
         <AnalyticsScripts />
         <CookieConsent />

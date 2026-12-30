@@ -85,7 +85,7 @@ export default function DevUserProfilePage() {
               Değişiklik taleplerinizi admin&apos;e iletin. Onay, profil düzenleme ve bilgi güncelleme
               sadece admin tarafında yapılır.
             </p>
-            <Link href="/devuser/devuser/list" className="devuserprofile-btn">
+            <Link href="/devuser/list" className="devuserprofile-btn">
               Liste Sayfasına Dön
             </Link>
           </div>
