@@ -226,12 +226,16 @@ function PendingTaskList({ summary }: { summary: AdminSummary }) {
 
 function RecentActions() {
   const [items, setItems] = useState<AdminAuditRow[] | null>(null);
+  const [unavailable, setUnavailable] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
     const controller = new AbortController();
-    adminFetch<{ items?: AdminAuditRow[] }>('/api/admin/audit?limit=12', { signal: controller.signal })
-      .then((payload) => setItems(payload.items ?? []))
+    adminFetch<{ items?: AdminAuditRow[]; unavailable?: boolean }>('/api/admin/audit?limit=12', { signal: controller.signal })
+      .then((payload) => {
+        setUnavailable(Boolean(payload.unavailable));
+        setItems(payload.items ?? []);
+      })
       .catch((loadError) => {
         if (!controller.signal.aborted) setError(adminErrorMessage(loadError, 'Son işlemler yüklenemedi.'));
       });
@@ -248,6 +252,10 @@ function RecentActions() {
       ) : items === null ? (
         <p className="mt-3 text-sm text-muted" role="status">
           Yükleniyor...
+        </p>
+      ) : unavailable ? (
+        <p className="mt-3 text-sm text-muted">
+          İşlem kaydı henüz etkin değil. Veritabanı güncellemesi uygulanınca admin işlemleri burada listelenir.
         </p>
       ) : items.length === 0 ? (
         <p className="mt-3 text-sm text-muted">Henüz kayıtlı işlem yok.</p>
