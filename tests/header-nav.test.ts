@@ -96,7 +96,10 @@ describe('Header', () => {
 
     expect(header).toHaveLength(1);
     expect(header.attr('class')).toContain('sticky');
-    expect(logo.attr('src')).toContain('yeniherologo.png');
+    expect(logo.attr('src')).toBe('/images/brand/almanya101-logo-ink-v1.webp');
+    expect(header.find('picture source[type="image/avif"]').attr('srcset')).toBe(
+      '/images/brand/almanya101-logo-ink-v1.avif',
+    );
     expect(logo.closest('a').attr('href')).toBe('/');
   });
 
@@ -138,13 +141,16 @@ describe('Header', () => {
     expect(whatsapp.attr('rel')).toContain('noopener');
   });
 
-  it('offers Giriş yap and Üye Ol to visitors', () => {
+  it('offers Giriş yap and Üye Ol (register mode) to visitors', () => {
     const { $ } = renderHeader();
-    const authLinks = $('header a[href="/giris"]')
+    const authLinks = $('header a[href^="/giris"]')
       .toArray()
-      .map((element) => $(element).text().trim());
+      .map((element) => [$(element).text().trim(), $(element).attr('href')]);
 
-    expect(authLinks).toEqual(['Giriş yap', 'Üye Ol']);
+    expect(authLinks).toEqual([
+      ['Giriş yap', '/giris'],
+      ['Üye Ol', '/giris?mod=kayit'],
+    ]);
     expect($('header').text()).not.toContain('Çıkış');
   });
 
@@ -225,12 +231,15 @@ describe('HeaderDrawer', () => {
 
   it('offers WhatsApp, Giriş yap and Üye Ol to visitors', () => {
     const { $ } = renderDrawer('anon');
-    const authLinks = $('[role="dialog"] a[href="/giris"]')
+    const authLinks = $('[role="dialog"] a[href^="/giris"]')
       .toArray()
-      .map((element) => $(element).text().trim());
+      .map((element) => [$(element).text().trim(), $(element).attr('href')]);
 
     expect($(`[role="dialog"] a[href="${WHATSAPP_HREF}"]`)).toHaveLength(1);
-    expect(authLinks).toEqual(['Giriş yap', 'Üye Ol']);
+    expect(authLinks).toEqual([
+      ['Giriş yap', '/giris'],
+      ['Üye Ol', '/giris?mod=kayit'],
+    ]);
   });
 
   it('offers Çıkış instead of the visitor actions when signed in', () => {

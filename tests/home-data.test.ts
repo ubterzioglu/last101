@@ -134,7 +134,7 @@ describe('home guide and FAQ copy', () => {
   it('keeps the six first steps in order', () => {
     expect(HOME_GUIDE_STEPS).toEqual([
       'Adres kaydı (Anmeldung)',
-      'Vergi numarası (Steuernummer)',
+      'Vergi kimlik numarası (Steuer-ID)',
       'Sağlık sigortası (Krankenversicherung)',
       'Banka hesabı açma',
       'Telefon hattı ve internet',

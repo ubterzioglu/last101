@@ -6,6 +6,7 @@ import { CookieConsent } from '@/components/analytics/CookieConsent';
 import { Footer } from '@/components/layout/Footer';
 import { Header } from '@/components/layout/Header';
 import { OrganizationJsonLd, WebSiteJsonLd } from '@/components/seo/JsonLd';
+import { getContentAvailability, hiddenSectionHrefs } from '@/lib/content/availability';
 import {
   DEFAULT_KEYWORDS,
   DEFAULT_META_DESCRIPTION,
@@ -101,11 +102,22 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
-export default function RootLayout({
+async function loadHiddenSectionHrefs(): Promise<string[]> {
+  try {
+    return hiddenSectionHrefs(await getContentAvailability());
+  } catch {
+    return [];
+  }
+}
+
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // Empty sections (no blog post, no rehber article) stay out of the menus.
+  const hiddenHrefs = await loadHiddenSectionHrefs();
+
   return (
     <html lang="tr" className={jakarta.variable}>
       <head>
@@ -120,11 +132,11 @@ export default function RootLayout({
           Ana içeriğe atla
         </a>
 
-        <Header />
+        <Header hiddenHrefs={hiddenHrefs} />
         <main id="main-content" className="flex-grow">
           {children}
         </main>
-        <Footer />
+        <Footer hiddenHrefs={hiddenHrefs} />
         {/* İzleme betikleri yalnızca açık analitik izin sonrası yüklenir. */}
         <AnalyticsScripts />
         <CookieConsent />

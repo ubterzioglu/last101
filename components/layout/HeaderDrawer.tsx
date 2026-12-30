@@ -7,25 +7,30 @@ import { ArrowUpRight, ChevronDown, Home, X } from 'lucide-react';
 import { WhatsAppIcon } from '@/components/icons/ContactIcons';
 import { useDrawerA11y } from '@/components/layout/useDrawerA11y';
 import { Button } from '@/components/ui/Button';
-import { DRAWER_CATEGORIES, DRAWER_ITEMS } from '@/constants/navigation';
+import { DRAWER_CATEGORIES, DRAWER_ITEMS, withoutHidden } from '@/constants/navigation';
 import type { AuthStatus } from '@/hooks/useAuthUser';
+import { TOOLS_HUB_HREF } from '@/lib/tools/registry';
 import { cn } from '@/lib/utils/cn';
+import { REGISTER_HREF } from '@/lib/utils/safe-next';
 
 export const HEADER_DRAWER_ID = 'site-menu';
 
 type CategoryKey = keyof typeof DRAWER_CATEGORIES;
 
-const DRAWER_GROUPS = (Object.keys(DRAWER_CATEGORIES) as CategoryKey[])
-  .sort((a, b) => DRAWER_CATEGORIES[a].order - DRAWER_CATEGORIES[b].order)
-  .map((key) => ({
-    key,
-    label: DRAWER_CATEGORIES[key].label,
-    items: DRAWER_ITEMS.filter((item) => item.category === key),
-  }))
-  .filter((group) => group.items.length > 0);
+function buildDrawerGroups(hiddenHrefs: readonly string[]) {
+  const items = withoutHidden(DRAWER_ITEMS, hiddenHrefs);
+  return (Object.keys(DRAWER_CATEGORIES) as CategoryKey[])
+    .sort((a, b) => DRAWER_CATEGORIES[a].order - DRAWER_CATEGORIES[b].order)
+    .map((key) => ({
+      key,
+      label: DRAWER_CATEGORIES[key].label,
+      items: items.filter((item) => item.category === key),
+    }))
+    .filter((group) => group.items.length > 0);
+}
 
 // The desktop "Araçlar" link points at the tools hub; keep it reachable on mobile too.
-const TOOLS_HUB = { href: '/almanya-araclari', label: 'Tüm araçlar' };
+const TOOLS_HUB = { href: TOOLS_HUB_HREF, label: 'Tüm araçlar' };
 
 const LINK_ROW =
   'flex min-h-[44px] items-center text-[15px] text-ink transition-colors hover:text-brand-700 aria-[current=page]:font-semibold aria-[current=page]:text-brand-700';
@@ -40,6 +45,8 @@ interface HeaderDrawerProps {
   onSignOut: () => void;
   /** Element that receives focus again when the drawer closes (the Menü trigger). */
   returnFocusRef: RefObject<HTMLElement | null>;
+  /** Sections without content (empty blog/rehber), left out of the menu. */
+  hiddenHrefs?: readonly string[];
 }
 
 export function HeaderDrawer({
@@ -49,7 +56,9 @@ export function HeaderDrawer({
   onClose,
   onSignOut,
   returnFocusRef,
+  hiddenHrefs = [],
 }: HeaderDrawerProps) {
+  const drawerGroups = buildDrawerGroups(hiddenHrefs);
   const idPrefix = useId();
   const titleId = `${idPrefix}-title`;
   const panelRef = useRef<HTMLDivElement>(null);
@@ -101,7 +110,7 @@ export function HeaderDrawer({
             Ana Sayfa
           </Link>
 
-          {DRAWER_GROUPS.map((group) => {
+          {drawerGroups.map((group) => {
             const isOpen = Boolean(openGroups[group.key]);
             const listId = `${idPrefix}-${group.key}`;
 
@@ -170,7 +179,7 @@ export function HeaderDrawer({
               <Link href="/giris" onClick={onClose} className={TEXT_ACTION}>
                 Giriş yap
               </Link>
-              <Button href="/giris" onClick={onClose} arrow className="flex-1">
+              <Button href={REGISTER_HREF} onClick={onClose} arrow className="flex-1">
                 Üye Ol
               </Button>
             </div>

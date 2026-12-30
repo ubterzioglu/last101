@@ -1,7 +1,9 @@
 /**
- * Navigation drawer items configuration
- * Centralized navigation for consistent usage
+ * Header and drawer navigation. The drawer "Araçlar" group is derived from
+ * the tool registry (lib/tools/registry.ts); sections without content (an
+ * empty blog or rehber) are filtered out at render time via `hiddenHrefs`.
  */
+import { TOOLS_HUB_HREF, getNavTools } from '@/lib/tools/registry';
 
 export interface DrawerItem {
   href: string;
@@ -10,84 +12,31 @@ export interface DrawerItem {
   category?: 'tools' | 'community' | 'content' | 'contact';
 }
 
+const TOOL_DRAWER_ITEMS: DrawerItem[] = getNavTools().map((tool) => ({
+  href: tool.href,
+  label: tool.navLabel,
+  description: tool.description,
+  category: 'tools',
+}));
+
 export const DRAWER_ITEMS: DrawerItem[] = [
-  // Tools
-  {
-    href: '/maas-hesaplama',
-    label: 'Brütten Nete Maaş Hesaplama',
-    description: 'Maaşınızın netini anında görün.',
-    category: 'tools',
-  },
-  {
-    href: '/vatandaslik-testi',
-    label: 'Vatandaşlık Testi Denemesi',
-    description: 'Almanya vatandaşlık testi için deneme sınavı.',
-    category: 'tools',
-  },
-  {
-    href: '/banka-secim',
-    label: 'Banka Seçim Aracı',
-    description: 'Banka profilinizi belirleyin.',
-    category: 'tools',
-  },
-  {
-    href: '/sigorta-secim',
-    label: 'Sigorta Seçim Aracı',
-    description: 'Sigortaları önceliklendirin.',
-    category: 'tools',
-  },
-  {
-    href: '/para-transferi',
-    label: 'Para Transferi Seçim Aracı',
-    description: 'Size uygun aktarım aracını bulun.',
-    category: 'tools',
-  },
-  {
-    href: '/vize-secim',
-    label: 'Vize Seçim Aracı',
-    description: 'Hangi Almanya vizesine başvurmanız gerektiğini öğrenin.',
-    category: 'tools',
-  },
-  {
-    href: '/tatil/turkiye',
-    label: 'Tatil Planlayıcı 2026 Türkiye',
-    description: 'Türkiye’de 2026 tatilinizi planlayın.',
-    category: 'tools',
-  },
-  {
-    href: '/tatil/almanya',
-    label: 'Tatil Planlayıcı 2026 Almanya',
-    description: 'Almanya’da 2026 tatilinizi planlayın.',
-    category: 'tools',
-  },
-  {
-    href: '/hizmet-rehberi',
-    label: 'Türk Hizmet Rehberi',
-    description: 'Doktor, avukat, restoran, market için Türkçe destek bulun.',
-    category: 'tools',
-  },
-  {
-    href: '/is-ilanlari',
-    label: 'İşe Alım Firmaları',
-    description: 'Almanya\'daki işe alım ajanslarını inceleyin.',
-    category: 'tools',
-  },
-  {
-    href: '/stepstone-karsilastirma',
-    label: 'StepStone Maaş Karşılaştırma',
-    description: 'StepStone\'da maaşlarınızı karşılaştırın.',
-    category: 'tools',
-  },
+  ...TOOL_DRAWER_ITEMS,
 
   // Community
   {
     href: '/topluluk',
     label: 'Topluluğa Katıl',
-    description: 'Türk topluluğuna dahil olun.',
+    description: 'WhatsApp topluluğuna ve etkinliklere katıl.',
     category: 'community',
   },
 
   // Content
+  {
+    href: '/haberler',
+    label: 'Haberler',
+    description: 'Almanya’daki Türkleri ilgilendiren güncel gelişmeler.',
+    category: 'content',
+  },
   {
     href: '/blog',
     label: 'Blog',
@@ -95,27 +44,21 @@ export const DRAWER_ITEMS: DrawerItem[] = [
     category: 'content',
   },
   {
-    href: '/haberler',
-    label: 'Haberler',
-    description: 'Güncel haberler ve gelişmeler.',
-    category: 'content',
-  },
-  {
     href: '/belgeler',
     label: 'Yararlı Belgeler',
-    description: 'İhtiyacınız olan belgeler ve formlar.',
+    description: 'İhtiyacın olan belgeler ve formlar.',
     category: 'content',
   },
   {
-    href: '/software-hub',
-    label: 'Software Hub',
-    description: 'Yazılım projeleri ve araçları.',
+    href: '/kariyer',
+    label: 'Kariyer Rehberi',
+    description: 'Maaş, iş arama ve kariyer araçları tek sayfada.',
     category: 'content',
   },
   {
     href: '/hizmet-rehberi/oneri',
-    label: 'Hizmet Öner',
-    description: 'Yeni uzman ekleyin veya hizmet önerin.',
+    label: 'Uzman Öner',
+    description: 'Türkçe hizmet veren bir uzmanı rehbere öner.',
     category: 'content',
   },
 
@@ -123,19 +66,19 @@ export const DRAWER_ITEMS: DrawerItem[] = [
   {
     href: '/hakkimizda',
     label: 'Biz kimiz?',
-    description: 'almanya101 ekibini tanıyın.',
+    description: 'almanya101 ekibini tanı.',
     category: 'contact',
   },
   {
     href: '/ekibimize-katil',
     label: 'Bize Katıl!',
-    description: 'almanya101 ekibine katılmak için tıklayın.',
+    description: 'almanya101 ekibine gönüllü olarak katıl.',
     category: 'contact',
   },
   {
     href: '/iletisim',
     label: 'İletişim',
-    description: 'Bizimle hızlıca iletişime geçin.',
+    description: 'Bize hızlıca ulaş.',
     category: 'contact',
   },
 ];
@@ -157,10 +100,15 @@ export interface HeaderLink {
  * category labels; the mobile drawer keeps the full DRAWER_ITEMS list.
  */
 export const HEADER_PRIMARY_LINKS: readonly HeaderLink[] = [
-  { href: '/almanya-araclari', label: 'Araçlar' },
+  { href: TOOLS_HUB_HREF, label: 'Araçlar' },
   { href: '/haberler', label: 'Haberler' },
   { href: '/blog', label: 'Blog' },
   { href: '/belgeler', label: 'Yararlı Belgeler' },
   { href: '/topluluk', label: 'Topluluk' },
   { href: '/iletisim', label: 'İletişim' },
 ];
+
+/** Drops links to sections that currently have no content (see lib/content/availability.ts). */
+export function withoutHidden<T extends { href: string }>(items: readonly T[], hiddenHrefs: readonly string[] = []): T[] {
+  return items.filter((item) => !hiddenHrefs.includes(item.href));
+}
