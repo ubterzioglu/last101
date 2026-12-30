@@ -1,64 +1,50 @@
-import { NextRequest } from 'next/server';
-import { CORNER_AUTHOR_KEY_HEADERS, readProvidedKey } from '@/lib/admin/headers';
+import crypto from 'crypto';
+import type { NextRequest } from 'next/server';
 import { verifyPasswordHash } from '@/lib/admin/cornerPasswords';
+import { getClientIp } from '@/lib/admin/clientIp';
+import { authorLoginLimiter } from '@/lib/admin/loginLimiters';
+import { isSameOriginRequest } from '@/lib/admin/sameOrigin';
+import {
+  AUTHOR_SESSION_COOKIE,
+  credentialFingerprint,
+  getSessionSecret,
+  signSessionToken,
+  verifySessionToken,
+} from '@/lib/admin/session';
 import { tryCreateServiceClient } from '@/lib/supabase/admin';
+
+export interface CornerAuthorIdentity {
+  id: string;
+  slug: string;
+  display_name: string | null;
+  is_active: boolean | null;
+}
 
 export interface CornerAuthorAuthResult {
   ok: boolean;
   reason: string;
   status: number;
-  author?: {
-    id: string;
-    slug: string;
-    display_name: string | null;
-    is_active: boolean | null;
-  };
+  retryAfterSeconds?: number;
+  author?: CornerAuthorIdentity;
 }
 
-interface RateLimitBucket {
-  attempts: number;
-  windowStartedAt: number;
-  blockedUntil: number;
+export interface CornerAuthorLoginResult extends CornerAuthorAuthResult {
+  token?: string;
 }
 
-const AUTHOR_ATTEMPT_WINDOW_MS = 10 * 60 * 1000;
-const AUTHOR_BLOCK_MS = 10 * 60 * 1000;
-const AUTHOR_MAX_FAILED_ATTEMPTS = 8;
-const authorAttemptStore = new Map<string, RateLimitBucket>();
+/** Same message for an unknown slug, an inactive author and a wrong password (no enumeration). */
+export const AUTHOR_AUTH_MESSAGES = {
+  invalidCredentials: 'Yazar bağlantısı veya şifre hatalı.',
+  unauthorized: 'Oturum bulunamadı veya süresi doldu. Lütfen tekrar giriş yap.',
+  crossOrigin: 'İstek reddedildi: farklı bir siteden gönderildi.',
+  rateLimited: 'Çok fazla hatalı giriş denemesi yapıldı. Lütfen daha sonra tekrar dene.',
+  unavailable: 'Giriş şu anda doğrulanamıyor. Lütfen biraz sonra tekrar dene.',
+} as const;
 
-function getRateLimitBucketKey(req: NextRequest, slug: string): string {
-  const forwardedFor = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim();
-  const ip = forwardedFor || req.headers.get('x-real-ip') || 'unknown';
-  return `${slug}:${ip}`;
-}
-
-function checkRateLimit(key: string) {
-  const now = Date.now();
-  const bucket = authorAttemptStore.get(key);
-  if (!bucket) return { ok: true, retryAfterSeconds: 0 };
-  if (bucket.blockedUntil > now) {
-    return { ok: false, retryAfterSeconds: Math.ceil((bucket.blockedUntil - now) / 1000) };
-  }
-  if (now - bucket.windowStartedAt > AUTHOR_ATTEMPT_WINDOW_MS) {
-    authorAttemptStore.delete(key);
-  }
-  return { ok: true, retryAfterSeconds: 0 };
-}
-
-function recordFailedAttempt(key: string) {
-  const now = Date.now();
-  const current = authorAttemptStore.get(key);
-  const bucket = current && now - current.windowStartedAt <= AUTHOR_ATTEMPT_WINDOW_MS
-    ? current
-    : { attempts: 0, windowStartedAt: now, blockedUntil: 0 };
-  bucket.attempts += 1;
-  if (bucket.attempts >= AUTHOR_MAX_FAILED_ATTEMPTS) bucket.blockedUntil = now + AUTHOR_BLOCK_MS;
-  authorAttemptStore.set(key, bucket);
-}
-
-function clearFailedAttempts(key: string) {
-  authorAttemptStore.delete(key);
-}
+const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+/** Used for PBKDF2 when the slug does not exist, so both failures take the same time. */
+const DUMMY_SALT = 'almanya101-missing-author';
+const DUMMY_HASH = '0'.repeat(64);
 
 export function normalizeAuthorSlug(value: unknown): string {
   return String(value || '')
@@ -147,61 +133,117 @@ export function isReservedAuthorSlug(slug: string) {
   return RESERVED_AUTHOR_SLUGS.has(slug);
 }
 
-function getProvidedPassword(req: NextRequest): string {
-  return readProvidedKey(req.headers, CORNER_AUTHOR_KEY_HEADERS);
-}
-
 export async function getSupabaseServiceClient() {
   return tryCreateServiceClient();
 }
 
-export async function isCornerAuthorAuthorized(req: NextRequest, slugValue: unknown): Promise<CornerAuthorAuthResult> {
-  const slug = normalizeAuthorSlug(slugValue);
-  if (!slug) return { ok: false, reason: 'Yazar bulunamadı.', status: 404 };
+/**
+ * Author login: IP + global rate limit, one author row by slug, PBKDF2 check. An unknown slug, an
+ * inactive author and a wrong password all return the same 401 and all count as a failed attempt.
+ * On success returns a signed `a101_author` token bound to the author id and password hash.
+ */
+export async function verifyCornerAuthorLogin(
+  req: NextRequest,
+  slugValue: unknown,
+  passwordValue: unknown,
+): Promise<CornerAuthorLoginResult> {
+  if (!getSessionSecret()) return { ok: false, reason: AUTHOR_AUTH_MESSAGES.unavailable, status: 503 };
 
-  const rateLimitKey = getRateLimitBucketKey(req, slug);
-  const rateLimit = checkRateLimit(rateLimitKey);
-  if (!rateLimit.ok) {
-    return { ok: false, reason: 'Too many failed author login attempts', status: 429 };
+  const ip = getClientIp(req.headers);
+  const decision = await authorLoginLimiter.check(ip);
+  if (!decision.allowed) {
+    return { ok: false, reason: AUTHOR_AUTH_MESSAGES.rateLimited, status: 429, retryAfterSeconds: decision.retryAfterSeconds };
   }
 
-  const password = getProvidedPassword(req);
-  if (!password) return { ok: false, reason: 'Unauthorized', status: 401 };
+  const slug = normalizeAuthorSlug(slugValue);
+  const password = String(passwordValue || '').slice(0, 512);
+  const supabase = await getSupabaseServiceClient();
+  if (!supabase) return { ok: false, reason: AUTHOR_AUTH_MESSAGES.unavailable, status: 503 };
+
+  let row: Record<string, unknown> | null = null;
+  if (slug) {
+    const { data, error } = await supabase
+      .from('corner_authors')
+      .select('id, slug, display_name, is_active, password_hash, password_salt, hash_iterations')
+      .eq('slug', slug)
+      .maybeSingle();
+    if (error) {
+      console.error('[corner-author-auth] lookup failed:', error.message, error.code);
+      return { ok: false, reason: AUTHOR_AUTH_MESSAGES.unavailable, status: 503 };
+    }
+    row = data as Record<string, unknown> | null;
+  }
+
+  const usable = Boolean(row) && row?.is_active !== false;
+  const valid = verifyPasswordHash(
+    password || 'x',
+    String(row?.password_salt || DUMMY_SALT),
+    String(row?.password_hash || DUMMY_HASH),
+    Number(row?.hash_iterations || 0),
+  );
+
+  if (!usable || !valid || !password || !row) {
+    await authorLoginLimiter.registerFailure(ip);
+    return { ok: false, reason: AUTHOR_AUTH_MESSAGES.invalidCredentials, status: 401 };
+  }
+
+  await authorLoginLimiter.reset(ip);
+  const author: CornerAuthorIdentity = {
+    id: String(row.id),
+    slug: String(row.slug),
+    display_name: (row.display_name as string | null) ?? null,
+    is_active: (row.is_active as boolean | null) ?? null,
+  };
+  const token = signSessionToken({
+    kind: 'author',
+    sub: author.id,
+    slug: author.slug,
+    pv: credentialFingerprint(String(row.password_hash || '')),
+  });
+  if (!token) return { ok: false, reason: AUTHOR_AUTH_MESSAGES.unavailable, status: 503 };
+  return { ok: true, reason: '', status: 200, author, token };
+}
+
+/**
+ * Checks the `a101_author` cookie: valid signature, unexpired, author still active, password not
+ * changed since login, and (when given) the expected slug. Mutations must be same-origin.
+ */
+export async function isCornerAuthorAuthorized(req: NextRequest, expectedSlug?: unknown): Promise<CornerAuthorAuthResult> {
+  const payload = verifySessionToken(req.cookies.get(AUTHOR_SESSION_COOKIE)?.value, 'author');
+  if (!payload) return { ok: false, reason: AUTHOR_AUTH_MESSAGES.unauthorized, status: 401 };
+
+  const slug = expectedSlug === undefined || expectedSlug === null || expectedSlug === '' ? '' : normalizeAuthorSlug(expectedSlug);
+  if (slug && payload.slug !== slug) return { ok: false, reason: AUTHOR_AUTH_MESSAGES.unauthorized, status: 401 };
+
+  if (!SAFE_METHODS.has(req.method.toUpperCase()) && !isSameOriginRequest(req)) {
+    return { ok: false, reason: AUTHOR_AUTH_MESSAGES.crossOrigin, status: 403 };
+  }
 
   const supabase = await getSupabaseServiceClient();
-  if (!supabase) return { ok: false, reason: 'Service not configured', status: 503 };
+  if (!supabase) return { ok: false, reason: AUTHOR_AUTH_MESSAGES.unavailable, status: 503 };
 
   const { data, error } = await supabase
     .from('corner_authors')
-    .select('id, slug, display_name, is_active, password_hash, password_salt, hash_iterations')
-    .eq('slug', slug)
+    .select('id, slug, display_name, is_active, password_hash')
+    .eq('id', payload.sub)
     .maybeSingle();
-
-  if (error) return { ok: false, reason: error.message || 'Auth failed', status: 500 };
-  if (!data || data.is_active === false) return { ok: false, reason: 'Yazar bulunamadı.', status: 404 };
-
-  const valid = verifyPasswordHash(
-    password,
-    String(data.password_salt || ''),
-    String(data.password_hash || ''),
-    Number(data.hash_iterations || 0)
-  );
-  if (!valid) {
-    recordFailedAttempt(rateLimitKey);
-    return { ok: false, reason: 'Unauthorized', status: 401 };
+  if (error) {
+    console.error('[corner-author-auth] session lookup failed:', error.message, error.code);
+    return { ok: false, reason: AUTHOR_AUTH_MESSAGES.unavailable, status: 503 };
   }
+  if (!data || data.is_active === false) return { ok: false, reason: AUTHOR_AUTH_MESSAGES.unauthorized, status: 401 };
 
-  clearFailedAttempts(rateLimitKey);
+  const currentPv = credentialFingerprint(String(data.password_hash || ''));
+  const a = Buffer.from(currentPv);
+  const b = Buffer.from(String(payload.pv || ''));
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+    return { ok: false, reason: AUTHOR_AUTH_MESSAGES.unauthorized, status: 401 };
+  }
 
   return {
     ok: true,
     reason: '',
     status: 200,
-    author: {
-      id: data.id,
-      slug: data.slug,
-      display_name: data.display_name,
-      is_active: data.is_active,
-    },
+    author: { id: data.id, slug: data.slug, display_name: data.display_name, is_active: data.is_active },
   };
 }
