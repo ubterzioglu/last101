@@ -2,7 +2,7 @@
 
 Son kontrol: **2026-12-30** (canlı veritabanı: proje `ldptefnpiudquipdsezr`). Bu dosya, `supabase/migrations/` içindeki her dosyanın canlıya uygulanıp uygulanmadığını gösterir. **Bir migration'ı çalıştırmadan önce buraya bak.** Eski dosyaları yeniden çalıştırma; bazıları veriyi geri getirir veya bozar (örneğin `20260424110000_corner_multi_author.sql` `arkadasin-kosesi` yazarını yeniden oluşturur).
 
-**Özet:** 40 dosya; 39 tanesi canlıda uygulanmış. Bekleyen tek dosya `20261230113000_post_deploy_close_public_table_writes.sql`: yalnızca `integ/all` deploy edildikten sonra uygulanır ([devir notu](../docs/handovers/HANDOVER_2026-12-30.md)).
+**Özet:** 40 dosya, 40 tanesi canlıda uygulanmış durumda, bekleyen yok (2026-12-30; PR #18 deploy edildikten sonra 113000 de uygulandı).
 
 ## Kayıt tablosu
 
@@ -51,7 +51,7 @@ Son kontrol: **2026-12-30** (canlı veritabanı: proje `ldptefnpiudquipdsezr`). 
 | `20261230110000_news_queue_focus.sql` | Uygulandı 2026-12-30 (kayıt düşüldü) | TRT Dünya pasif, 30 günden eski bekleyen haberler arşive, günlük cron. |
 | `20261230111000_public_rate_limit.sql` | Uygulandı 2026-12-30 (kayıt düşüldü) | `rate_limit_buckets` + `rate_limit_hit` RPC (yalnızca service_role). |
 | `20261230112000_devuser_visibility_and_legacy_pins.sql` | Uygulandı 2026-12-30 (kayıt düşüldü) | `devuser_public` izinlere uyar; boş PIN sütunları silinir. |
-| `20261230113000_post_deploy_close_public_table_writes.sql` | **Bekliyor: YALNIZCA DEPLOY SONRASI** | Anon yazma yetkileri kapanır; önce uygulanırsa eski kırık link formu bozulur. |
+| `20261230113000_post_deploy_close_public_table_writes.sql` | Uygulandı 2026-12-30, deploy sonrası (kayıt düşüldü) | Anon yazma yetkileri kapanır; önce uygulanırsa eski kırık link formu bozulur. |
 
 ## Yeni migration nasıl uygulanır
 
