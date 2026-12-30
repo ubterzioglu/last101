@@ -26,6 +26,8 @@ const MESSAGE_CLASS = 'rounded-btn border px-3 py-2 text-sm leading-relaxed';
 
 interface GirisClientProps {
   next: string;
+  /** `?mod=kayit` opens the register tab (header "Üye Ol", tool gates). */
+  initialMode?: Mode;
 }
 
 function getErrorMessage(error: unknown): string {
@@ -40,10 +42,10 @@ function getErrorMessage(error: unknown): string {
   return 'Beklenmeyen bir hata oluştu. Lütfen tekrar deneyin.';
 }
 
-export default function GirisClient({ next }: GirisClientProps) {
+export default function GirisClient({ next, initialMode = 'login' }: GirisClientProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [mode, setMode] = useState<Mode>('login');
+  const [mode, setMode] = useState<Mode>(initialMode);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -180,10 +182,10 @@ export default function GirisClient({ next }: GirisClientProps) {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             className={INPUT_CLASS}
-            placeholder="••••••••"
+            aria-describedby={mode === 'register' ? 'password-hint' : undefined}
           />
           {mode === 'register' && (
-            <p className="mt-1.5 text-xs text-muted">En az 6 karakter.</p>
+            <p id="password-hint" className="mt-1.5 text-xs text-muted">En az 6 karakter.</p>
           )}
         </div>
 
