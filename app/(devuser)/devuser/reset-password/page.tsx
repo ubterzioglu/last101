@@ -289,7 +289,7 @@ export default function ResetPasswordPage() {
                 Şifre sıfırlama bağlantınız geçersiz veya süresi dolmuş. Lütfen yeni bir şifre sıfırlama
                 isteği gönderin.
               </p>
-              <Link href="/devuser/devuser/list" className="rp-btn">
+              <Link href="/devuser/list" className="rp-btn">
                 Giriş Sayfasına Dön
               </Link>
             </div>
@@ -348,7 +348,7 @@ export default function ResetPasswordPage() {
               <p className="rp-text">
                 Şifreniz başarıyla güncellendi. Şimdi yeni şifrenizle giriş yapabilirsiniz.
               </p>
-              <Link href="/devuser/devuser/list" className="rp-btn">
+              <Link href="/devuser/list" className="rp-btn">
                 Giriş Yap
               </Link>
             </div>
@@ -360,14 +360,14 @@ export default function ResetPasswordPage() {
               <div className="rp-icon">❌</div>
               <h2 className="rp-title">İşlem Başarısız</h2>
               <p className="rp-text">{errorText}</p>
-              <Link href="/devuser/devuser/list" className="rp-btn">
+              <Link href="/devuser/list" className="rp-btn">
                 Giriş Sayfasına Dön
               </Link>
             </div>
           )}
 
           <div style={{ textAlign: 'center' }}>
-            <Link href="/devuser/devuser/list" className="rp-back-link">
+            <Link href="/devuser/list" className="rp-back-link">
               ← Giriş sayfasına dön
             </Link>
           </div>

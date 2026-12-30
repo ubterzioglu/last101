@@ -58,7 +58,7 @@ npm run lint     # Run ESLint
 npm run test:unit # Run Vitest
 ```
 
-Use Node.js 20 and `npm` (not bun or yarn) for all package operations. Keep real credentials in `.env.local` or deployment secrets; `.env.example` is a template.
+Use Node.js 24 (`.nvmrc`) and `npm` (not bun or yarn) for all package operations. Keep real credentials in `.env.local` or deployment secrets; `.env.example` is a template.
 
 ## Deployment
 

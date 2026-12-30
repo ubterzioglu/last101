@@ -1,47 +1,66 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { test, expect } from '@playwright/test';
 
 /**
- * Admin guard smoke — self-contained.
- * Verifies the REAL single admin gate (lib/admin/adminAuth.ts -> isAdminAuthorized):
- *  - Admin API routes reject unauthenticated requests.
+ * Admin guard smoke, generated from the file system.
  *
- * No editor role exists in this repo; that scenario from the old spec is omitted.
- * Each test is independent (no shared auth state).
+ * Every route handler under app/api whose path is an admin or corner/author
+ * panel endpoint must refuse anonymous calls. The list is discovered at test
+ * time, so a new admin route is covered without editing this file.
  */
 
-// Admin API endpoints that must be protected by isAdminAuthorized.
-const PROTECTED_ADMIN_APIS: { path: string; method: 'GET' | 'POST' }[] = [
-  { path: '/api/news-admin-list', method: 'GET' },
-  { path: '/api/news-admin-action', method: 'POST' },
-  { path: '/api/devuser-admin-list', method: 'GET' },
-  { path: '/api/recruitment-agencies-admin-list', method: 'GET' },
-  { path: '/api/recruitment-agencies-admin-action', method: 'POST' },
-  { path: '/api/admin/security-notes', method: 'GET' },
-  { path: '/api/admin/news/posts', method: 'GET' },
-  { path: '/api/admin/news/sources', method: 'GET' },
-  { path: '/api/admin/news/settings', method: 'GET' },
-  { path: '/api/members-admin-list', method: 'GET' },
-  { path: '/api/provider-submissions-admin-list', method: 'GET' },
-  { path: '/api/broken-link-reports-admin-list', method: 'GET' },
-  { path: '/api/participant-admin-list', method: 'GET' },
-];
+const API_ROOT = path.join(process.cwd(), 'app', 'api');
+const METHODS = ['GET', 'POST', 'PATCH', 'PUT', 'DELETE'] as const;
+type Method = (typeof METHODS)[number];
 
-for (const api of PROTECTED_ADMIN_APIS) {
-  test(`anon ${api.method} ${api.path} is not authorized`, async ({ request }) => {
-    const response =
-      api.method === 'GET'
-        ? await request.get(api.path)
-        : await request.post(api.path, { data: {} });
+// Login/session endpoints are intentionally reachable without a session.
+const PUBLIC_BY_DESIGN = new Set(['/api/admin/session']);
 
-    // Core invariant: unauthenticated admin calls must NEVER succeed (200).
-    // isAdminAuthorized returns 401 (unauthorized), and may return 429/503/500
-    // depending on rate-limit state or whether admin auth is configured in the
-    // test environment — all are acceptable "denied" outcomes.
+const PROTECTED = /(^|\/)(admin($|\/|-)|[a-z-]*-admin-|corner-admin-|corner-author-)/;
+
+const SAMPLE_ID = '00000000-0000-4000-8000-000000000000';
+
+function walk(dir: string): string[] {
+  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) return walk(full);
+    return entry.name === 'route.ts' ? [full] : [];
+  });
+}
+
+function toUrlPath(file: string): string {
+  const relative = path.relative(API_ROOT, path.dirname(file)).split(path.sep).join('/');
+  return `/api/${relative}`.replace(/\[[^\]]+\]/g, SAMPLE_ID);
+}
+
+function exportedMethods(file: string): Method[] {
+  const source = fs.readFileSync(file, 'utf8');
+  return METHODS.filter((method) =>
+    new RegExp(`export\\s+(async\\s+)?(function|const)\\s+${method}\\b|export\\s*\\{[^}]*\\b${method}\\b`).test(source)
+  );
+}
+
+const targets = walk(API_ROOT)
+  .map((file) => ({ file, urlPath: toUrlPath(file) }))
+  .filter(({ urlPath }) => PROTECTED.test(urlPath.slice('/api/'.length)) && !PUBLIC_BY_DESIGN.has(urlPath))
+  .flatMap(({ file, urlPath }) => exportedMethods(file).map((method) => ({ method, urlPath })));
+
+test('admin route discovery finds the admin API surface', () => {
+  expect(targets.length).toBeGreaterThan(20);
+});
+
+for (const { method, urlPath } of targets) {
+  test(`anon ${method} ${urlPath} is not authorized`, async ({ request }) => {
+    const response = await request.fetch(urlPath, {
+      method,
+      data: method === 'GET' || method === 'DELETE' ? undefined : {},
+      failOnStatusCode: false,
+    });
+
+    // Core invariant: an unauthenticated admin call must never succeed.
+    // 401/403 is the normal answer; 400/404/405/429/503 are also "denied".
     const status = response.status();
-    expect(status, `${api.path} returned ${status} for anon request`).not.toBe(200);
-    expect(
-      status,
-      `${api.path} should be a denied status, got ${status}`
-    ).toBeGreaterThanOrEqual(400);
+    expect(status, `${method} ${urlPath} returned ${status}`).toBeGreaterThanOrEqual(400);
   });
 }

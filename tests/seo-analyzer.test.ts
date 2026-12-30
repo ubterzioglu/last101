@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { parseHTML } from 'linkedom';
 import { describe, expect, it } from 'vitest';
 
-const analyzerCode = readFileSync(new URL('../seo-analyzer.js', import.meta.url), 'utf8');
+const analyzerCode = readFileSync(new URL('../scripts/seo/seo-analyzer.js', import.meta.url), 'utf8');
 const analyzer = new Function('self', `${analyzerCode}\nreturn self.SpindoraSEO;`)({}) as {
   analyzeDocument: (doc: Document, url: string) => {
     score: number;

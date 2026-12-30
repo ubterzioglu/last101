@@ -4,7 +4,7 @@ Almanya'da yaşayan veya Almanya'ya taşınmayı planlayan Türkler için Türk�
 
 ## Yerel kurulum
 
-Node.js 20 ve npm gerekir. Depoyu klonladıktan sonra:
+Node.js 24 (`.nvmrc`) ve npm gerekir. Depoyu klonladıktan sonra:
 
 ```bash
 npm ci
@@ -54,6 +54,6 @@ Tüm komutlar ve seçenekler [package.json](./package.json) içinde tanımlıdı
 
 ## Dağıtım
 
-Üretim yapılandırması `output: 'standalone'` kullanır. [Dockerfile](./Dockerfile) Node.js 20 ile derler ve standalone sunucuyu başlatır; [docker-compose.yml](./docker-compose.yml) Coolify için temel servis örneğidir. `NEXT_PUBLIC_` değerleri istemci derlemesine gömülebildiğinden bunları build aşamasında doğru sağlayın. Sunucu sırlarını Coolify ortam ayarlarında ve ilgili Edge Function sırlarını Supabase'de tanımlayın.
+Üretim yapılandırması `output: 'standalone'` kullanır. [Dockerfile](./Dockerfile) iki aşamalıdır: Node.js 24 ile derler, son imaja yalnızca standalone çıktıyı kopyalar ve sunucuyu yetkisiz `node` kullanıcısıyla başlatır (sağlık denetimi `/api/health`); [docker-compose.yml](./docker-compose.yml) Coolify için temel servis örneğidir. `NEXT_PUBLIC_` değerleri istemci derlemesine gömüldüğünden bunları Coolify'da build değişkeni olarak işaretleyin; Dockerfile bunları `ARG` olarak alır. Sunucu sırlarını Coolify ortam ayarlarında ve ilgili Edge Function sırlarını Supabase'de tanımlayın.
 
 Dağıtımdan önce `npm run lint`, `npm run test:unit` ve `npm run build` çalıştırın.
