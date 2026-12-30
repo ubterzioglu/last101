@@ -1,123 +1,187 @@
-import { Button } from '@/components/ui/Button';
+'use client';
+
+import { useConfirm } from '@/components/admin/ui/AdminConfirm';
+import { AdminEmptyState } from '@/components/admin/ui/AdminEmptyState';
+import { AdminNotice } from '@/components/admin/ui/AdminNotice';
+import { AdminStatCard } from '@/components/admin/ui/AdminStatCard';
 import { AdminTable, AdminTd, AdminTh, AdminThead, AdminTr } from '@/components/admin/ui/AdminTable';
-import { escapeHtml, formatDateLabel } from './api';
-import type { MeetingSectionProps } from './types';
+import { Button } from '@/components/ui/Button';
+import { useAdminMutation } from '@/hooks/useAdminMutation';
+import { useAdminResource } from '@/hooks/useAdminResource';
+import { adminFetch } from '@/lib/admin/adminFetch';
+import type {
+  SoftwareHubMeetingDateStat,
+  SoftwareHubMeetingListPayload,
+  SoftwareHubMeetingParticipant,
+} from '@/types/software-hub';
+import {
+  MEETING_ADMIN_LIST_API_URL,
+  MEETING_RESET_API_URL,
+  MEETING_RESET_CONFIRMATION,
+  buildWaMeUrl,
+  formatDate,
+  formatDateLabel,
+} from './api';
+import { ARCHIVE_NOTICE, LoadState, SectionHeading } from './SectionShell';
 
-export default function MeetingSection({
-  active,
-  showMenu,
-  meetingTotal,
-  meetingLoading,
-  meetingDateStats,
-  meetingParticipants,
-  resetMeetingData,
-}: MeetingSectionProps) {
+interface MeetingData {
+  total: number;
+  dateStats: SoftwareHubMeetingDateStat[];
+  participants: SoftwareHubMeetingParticipant[];
+}
+
+const EMPTY: MeetingData = { total: 0, dateStats: [], participants: [] };
+
+/** Arşiv: geçmiş tanışma toplantısı anketi. Tek işlem: tüm kayıtları temizlemek (SIFIRLA onayı ile). */
+export default function MeetingSection() {
+  const { confirm } = useConfirm();
+  const { run, isBusy } = useAdminMutation();
+
+  const resource = useAdminResource<MeetingData>({
+    url: MEETING_ADMIN_LIST_API_URL,
+    query: { limit: 1000 },
+    initialData: EMPTY,
+    select: (payload) => {
+      const data = payload as SoftwareHubMeetingListPayload;
+      return {
+        total: Number(data.stats?.total || 0),
+        dateStats: Array.isArray(data.date_stats) ? data.date_stats : [],
+        participants: Array.isArray(data.items) ? data.items : [],
+      };
+    },
+  });
+  const { total, dateStats, participants } = resource.data;
+  const maxVotes = Math.max(0, ...dateStats.map((item) => item.vote_count));
+
+  async function handleReset() {
+    const ok = await confirm({
+      title: 'Toplantı kayıtları temizlensin mi?',
+      message: `Toplantı anketine verilen ${total} yanıtın tamamı kalıcı olarak silinir. Bu işlem geri alınamaz.`,
+      confirmLabel: 'Kayıtları temizle',
+      tone: 'danger',
+      typedConfirmation: MEETING_RESET_CONFIRMATION,
+    });
+    if (!ok) return;
+    const result = await run(
+      'reset',
+      () =>
+        adminFetch<{ deleted?: number }>(
+          `${MEETING_RESET_API_URL}?confirm=${encodeURIComponent(MEETING_RESET_CONFIRMATION)}`,
+          { method: 'DELETE' },
+        ),
+      { success: (payload) => `${Number(payload.deleted ?? 0)} kayıt silindi.` },
+    );
+    if (result) await resource.reload();
+  }
+
   return (
-    <div className={active ? 'block' : 'hidden'}>
-      <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <div className="rounded-card border border-line bg-white p-5 text-center">
-          <div className="mb-1 text-2xl font-extrabold text-ink sm:text-[32px]">{meetingTotal}</div>
-          <div className="text-xs uppercase tracking-wide text-muted">Toplam Katılımcı</div>
-        </div>
-      </div>
-      <div className="rounded-card border border-line bg-white p-5 sm:p-7">
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
-          <h3 className="flex items-center gap-2.5 text-xl font-bold text-ink">📅 Toplantı Anketi Sonuçları</h3>
-          <div className="flex flex-wrap gap-2.5">
-            <Button type="button" variant="danger" size="sm" onClick={resetMeetingData}>
-              🗑 Tümünü Sıfırla
-            </Button>
-            <Button type="button" variant="outline" size="sm" onClick={showMenu}>
-              ← Menüye Dön
-            </Button>
-          </div>
-        </div>
-        {meetingLoading ? (
-          <div className="p-10 text-center text-muted" role="status">
-            <div
-              className="mb-4 inline-block h-10 w-10 animate-spin rounded-full border-[3px] border-line border-t-brand-700"
-              aria-hidden="true"
-            />
-            <p>Veriler yükleniyor...</p>
-          </div>
-        ) : (
-          <>
-            <h4 className="mb-4 text-base font-bold text-ink">Tarih Dağılımı</h4>
-            <div className="mb-6">
-              {meetingDateStats.length === 0 ? (
-                <p className="text-muted">Henüz veri yok.</p>
-              ) : (() => {
-                const maxVotes = Math.max(...meetingDateStats.map((d) => d.vote_count));
-                return meetingDateStats.map((item) => {
-                  const percentage = maxVotes > 0 ? (item.vote_count / maxVotes * 100) : 0;
-                  return (
-                    <div
-                      key={item.date_option}
-                      className="mb-2 flex items-center justify-between rounded-card border border-line bg-band px-4 py-3"
-                    >
-                      <div>
-                        <div className="font-semibold text-ink">{formatDateLabel(item.date_option)}</div>
-                        <div className="text-xs text-muted">20:00 - 21:00 TSİ</div>
-                      </div>
-                      <div className="flex items-center gap-2.5">
-                        <div className="h-1.5 w-[100px] overflow-hidden rounded-full bg-line">
-                          <div
-                            className="h-full rounded-full bg-brand-600"
-                            style={{ width: `${percentage}%` }}
-                          />
-                        </div>
-                        <span className="min-w-6 text-right font-semibold text-ink">{item.vote_count}</span>
-                      </div>
-                    </div>
-                  );
-                });
-              })()}
-            </div>
+    <div className="space-y-6">
+      <AdminNotice tone="info">{ARCHIVE_NOTICE}</AdminNotice>
 
-            <h4 className="mb-4 text-base font-bold text-ink">Katılımcı Listesi</h4>
-            <AdminTable caption="Katılımcı Listesi">
-              <AdminThead>
-                <AdminTr>
-                  <AdminTh>Ad Soyad</AdminTh>
-                  <AdminTh>WhatsApp</AdminTh>
-                  <AdminTh>Uygun Tarihler</AdminTh>
-                  <AdminTh>Kayıt Tarihi</AdminTh>
-                </AdminTr>
-              </AdminThead>
-              <tbody>
-                {meetingParticipants.length === 0 ? (
-                  <AdminTr>
-                    <AdminTd colSpan={4} className="text-center text-muted">Henüz katılımcı yok.</AdminTd>
-                  </AdminTr>
-                ) : meetingParticipants.map((p) => {
-                  const dates = p.available_dates?.map((d: string) => formatDateLabel(d)).join(', ') || '-';
-                  const createdAt = new Date(p.created_at);
-                  const cleanNumber = p.whatsapp ? p.whatsapp.replace(/[\s\+\-\(\)]/g, '') : '';
-                  return (
-                    <AdminTr key={p.id || p.whatsapp}>
-                      <AdminTd>{escapeHtml(p.full_name)}</AdminTd>
-                      <AdminTd>
-                        {p.whatsapp ? (
-                          <a
-                            href={`https://wa.me/${cleanNumber}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="font-medium text-brand-700 hover:underline"
-                          >
-                            {escapeHtml(p.whatsapp)} ↗
-                          </a>
-                        ) : '-'}
-                      </AdminTd>
-                      <AdminTd>{escapeHtml(dates)}</AdminTd>
-                      <AdminTd>{createdAt.toLocaleDateString('tr-TR')} {createdAt.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}</AdminTd>
-                    </AdminTr>
-                  );
-                })}
-              </tbody>
-            </AdminTable>
-          </>
-        )}
+      <div className="grid gap-4 sm:grid-cols-3">
+        <AdminStatCard label="Toplam katılımcı" value={resource.loaded ? total : '-'} tone="blue" />
       </div>
+
+      <section className="space-y-6 rounded-card border border-line bg-white p-5 sm:p-6">
+        <SectionHeading
+          title="Toplantı anketi sonuçları"
+          actions={
+            <>
+              <Button type="button" variant="outline" size="sm" onClick={() => void resource.reload()} disabled={resource.loading}>
+                {resource.loading ? 'Yenileniyor...' : 'Yenile'}
+              </Button>
+              <Button
+                type="button"
+                variant="danger"
+                size="sm"
+                onClick={() => void handleReset()}
+                disabled={isBusy('reset') || !resource.loaded || total === 0}
+              >
+                Kayıtları temizle
+              </Button>
+            </>
+          }
+        />
+
+        <LoadState loaded={resource.loaded} loading={resource.loading} error={resource.error} onRetry={() => void resource.reload()}>
+          <div className="space-y-6">
+            <section aria-labelledby="meeting-dates" className="space-y-3">
+              <h3 id="meeting-dates" className="text-base font-bold text-ink">
+                Tarih dağılımı
+              </h3>
+              {dateStats.length === 0 ? (
+                <p className="text-sm text-muted">Henüz veri yok.</p>
+              ) : (
+                <ul className="divide-y divide-line rounded-card border border-line">
+                  {dateStats.map((item) => {
+                    const percentage = maxVotes > 0 ? (item.vote_count / maxVotes) * 100 : 0;
+                    return (
+                      <li key={item.date_option} className="flex items-center justify-between gap-4 px-4 py-3">
+                        <div>
+                          <div className="font-semibold text-ink">{formatDateLabel(item.date_option)}</div>
+                          <div className="text-xs text-muted">20:00 - 21:00 TSİ</div>
+                        </div>
+                        <div className="flex items-center gap-3">
+                          <div className="h-1.5 w-[100px] overflow-hidden rounded-full bg-line" aria-hidden="true">
+                            <div className="h-full rounded-full bg-brand-600" style={{ width: `${percentage}%` }} />
+                          </div>
+                          <span className="min-w-6 text-right font-semibold tabular-nums text-ink">{item.vote_count}</span>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </section>
+
+            <section aria-labelledby="meeting-people" className="space-y-3">
+              <h3 id="meeting-people" className="text-base font-bold text-ink">
+                Katılımcı listesi
+              </h3>
+              {participants.length === 0 ? (
+                <AdminEmptyState title="Henüz katılımcı yok." />
+              ) : (
+                <AdminTable caption="Toplantı katılımcıları">
+                  <AdminThead>
+                    <AdminTr>
+                      <AdminTh>Ad soyad</AdminTh>
+                      <AdminTh>WhatsApp</AdminTh>
+                      <AdminTh>Uygun tarihler</AdminTh>
+                      <AdminTh>Kayıt tarihi</AdminTh>
+                    </AdminTr>
+                  </AdminThead>
+                  <tbody>
+                    {participants.map((p) => {
+                      const waUrl = buildWaMeUrl(p.whatsapp);
+                      return (
+                        <AdminTr key={p.id || p.whatsapp}>
+                          <AdminTd className="font-semibold text-ink">{p.full_name}</AdminTd>
+                          <AdminTd>
+                            {waUrl ? (
+                              <a
+                                href={waUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="font-medium text-brand-700 underline-offset-4 hover:underline"
+                              >
+                                {p.whatsapp}
+                              </a>
+                            ) : (
+                              '-'
+                            )}
+                          </AdminTd>
+                          <AdminTd>{p.available_dates?.map((date) => formatDateLabel(date)).join(', ') || '-'}</AdminTd>
+                          <AdminTd className="whitespace-nowrap text-muted">{formatDate(p.created_at)}</AdminTd>
+                        </AdminTr>
+                      );
+                    })}
+                  </tbody>
+                </AdminTable>
+              )}
+            </section>
+          </div>
+        </LoadState>
+      </section>
     </div>
   );
 }

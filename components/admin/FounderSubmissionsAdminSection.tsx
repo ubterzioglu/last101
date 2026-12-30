@@ -1,15 +1,21 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
+import { useAdminSummary } from '@/components/admin/AdminSessionContext';
+import { LoadState, SectionHeading } from '@/components/admin/softwareHub/SectionShell';
+import { useConfirm } from '@/components/admin/ui/AdminConfirm';
 import { AdminEmptyState } from '@/components/admin/ui/AdminEmptyState';
-import { AdminFilterBar } from '@/components/admin/ui/AdminFilterBar';
 import { ADMIN_CONTROL_CLASS } from '@/components/admin/ui/AdminField';
+import { AdminFilterBar } from '@/components/admin/ui/AdminFilterBar';
+import { AdminStatCard } from '@/components/admin/ui/AdminStatCard';
 import { AdminStatusBadge } from '@/components/admin/ui/AdminStatusBadge';
-import { AdminTabs } from '@/components/admin/ui/AdminTabs';
-import { TONE_STYLES } from '@/components/site/tones';
+import { AdminTabPanel, AdminTabs } from '@/components/admin/ui/AdminTabs';
+import { useAdminToast } from '@/components/admin/ui/AdminToast';
 import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
-import { getAdminHeaders } from '@/lib/admin/clientAuth';
+import { useAdminMutation } from '@/hooks/useAdminMutation';
+import { useAdminResource } from '@/hooks/useAdminResource';
+import { adminFetch } from '@/lib/admin/adminFetch';
+import { formatDateTime } from '@/lib/admin/format';
 import { normalizeFounderStatus } from '@/lib/founder';
 import { cn } from '@/lib/utils/cn';
 
@@ -29,30 +35,25 @@ interface FounderSubmissionRow {
   admin_comment: string | null;
   created_at: string | null;
   updated_at: string | null;
+  /** Signed survey token; only set for approved founders (lib/security/founder-token.ts). */
+  vote_token?: string | null;
 }
 
-/** /api/founder-submissions-admin-list yanıtı (hata durumunda yalnızca error döner). */
+/** /api/founder-submissions-admin-list yanıtı. */
 interface FounderListPayload {
   items?: FounderSubmissionRow[];
   stats?: Partial<Record<'total' | 'pending' | 'approved' | 'rejected', number>>;
-  error?: string;
+}
+
+interface FounderListData {
+  items: FounderSubmissionRow[];
+  stats: { total: number; pending: number; approved: number; rejected: number };
 }
 
 const LIST_API_URL = '/api/founder-submissions-admin-list';
 const ACTION_API_URL = '/api/founder-submissions-admin-action';
-
-function formatDate(value: string | null) {
-  if (!value) return '-';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return '-';
-  return date.toLocaleString('tr-TR', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-}
+const IDBASE = 'founder-submissions';
+const NO_TOKEN_HINT = 'Anket linki yalnızca onaylı başvurular için oluşturulur.';
 
 const STATUS_TABS = [
   { key: 'all', label: 'Tümü' },
@@ -61,7 +62,16 @@ const STATUS_TABS = [
   { key: 'rejected', label: 'Reddedilen' },
 ] as const;
 
+const STATUS_LABELS = { approved: 'Onaylı', rejected: 'Reddedildi', pending: 'Onay bekliyor' } as const;
+const SUCCESS_MESSAGES: Record<FounderSubmissionAction, string> = {
+  approve: 'Başvuru onaylandı.',
+  reject: 'Başvuru reddedildi.',
+  pending: 'Başvuru beklemeye alındı.',
+  delete: 'Başvuru silindi.',
+};
+
 const SMALL_LABEL_CLASS = 'text-xs font-semibold uppercase tracking-wider text-muted';
+const EMPTY: FounderListData = { items: [], stats: { total: 0, pending: 0, approved: 0, rejected: 0 } };
 
 function isStatusFilter(value: string): value is FounderSubmissionStatusFilter {
   return STATUS_TABS.some((tab) => tab.key === value);
@@ -72,294 +82,278 @@ function buildWaUrl(value: string | null) {
   return digits ? `https://wa.me/${digits}` : '';
 }
 
-export default function FounderSubmissionsAdminSection({
-  active,
-  onBack,
-}: {
-  active: boolean;
-  onBack: () => void;
-}) {
-  const [rows, setRows] = useState<FounderSubmissionRow[]>([]);
-  const [stats, setStats] = useState({ total: 0, pending: 0, approved: 0, rejected: 0 });
+/** Founder başvuruları: onay, ret, not ve kişiye özel anket linki. */
+export default function FounderSubmissionsAdminSection() {
+  const toast = useAdminToast();
+  const { confirm } = useConfirm();
+  const { refresh: refreshSummary } = useAdminSummary();
+  const { run, isBusy } = useAdminMutation();
+  const searchId = useId();
   const [statusFilter, setStatusFilter] = useState<FounderSubmissionStatusFilter>('pending');
   const [search, setSearch] = useState('');
-  const [listLoading, setListLoading] = useState(false);
-  const [error, setError] = useState('');
-  const [busyIds, setBusyIds] = useState<string[]>([]);
   const [commentDrafts, setCommentDrafts] = useState<Record<string, string>>({});
 
-  const loadRows = useCallback(
-    async (nextStatus = statusFilter, nextSearch = search) => {
-      if (!active) return;
-      setListLoading(true);
-      setError('');
-
-      try {
-        const params = new URLSearchParams();
-        params.set('status', nextStatus);
-        params.set('limit', '400');
-        if (nextSearch.trim()) params.set('q', nextSearch.trim());
-
-        const response = await fetch(`${LIST_API_URL}?${params.toString()}`, {
-          headers: getAdminHeaders({ Accept: 'application/json' }),
-        });
-        const payload: FounderListPayload = await response.json().catch(() => ({}));
-        if (!response.ok) {
-          throw new Error(payload.error || 'Founder kayıtları yüklenemedi.');
-        }
-
-        const items = Array.isArray(payload.items) ? payload.items : [];
-        setRows(items);
-        setStats({
-          total: Number(payload.stats?.total || 0),
-          pending: Number(payload.stats?.pending || 0),
-          approved: Number(payload.stats?.approved || 0),
-          rejected: Number(payload.stats?.rejected || 0),
-        });
-
-        setCommentDrafts((prev) => {
-          const next = { ...prev };
-          for (const item of items) {
-            if (!(item.id in next)) next[item.id] = item.admin_comment || '';
-          }
-          return next;
-        });
-      } catch (loadError) {
-        setError((loadError as Error)?.message || 'Beklenmeyen bir hata oluştu.');
-      } finally {
-        setListLoading(false);
-      }
+  const resource = useAdminResource<FounderListData>({
+    url: LIST_API_URL,
+    query: { status: statusFilter, q: search, limit: 400 },
+    initialData: EMPTY,
+    select: (payload) => {
+      const data = payload as FounderListPayload;
+      return {
+        items: Array.isArray(data.items) ? data.items : [],
+        stats: {
+          total: Number(data.stats?.total || 0),
+          pending: Number(data.stats?.pending || 0),
+          approved: Number(data.stats?.approved || 0),
+          rejected: Number(data.stats?.rejected || 0),
+        },
+      };
     },
-    [active, search, statusFilter]
-  );
+  });
+  const { items: rows, stats } = resource.data;
 
+  // Seed the note drafts with the stored comment the first time a row shows up.
   useEffect(() => {
-    if (!active) return;
-    void loadRows();
-  }, [active, loadRows]);
+    setCommentDrafts((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      for (const item of rows) {
+        if (!(item.id in next)) {
+          next[item.id] = item.admin_comment || '';
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+  }, [rows]);
 
-  useEffect(() => {
-    if (!active) return;
-    void loadRows(statusFilter, search);
-  }, [active, loadRows, search, statusFilter]);
+  async function send(id: string, action: FounderSubmissionAction) {
+    await adminFetch(ACTION_API_URL, {
+      method: 'POST',
+      body: { id, action, admin_comment: commentDrafts[id] || '' },
+    });
+  }
 
-  const visibleCountLabel = useMemo(() => `${rows.length} kayıt`, [rows.length]);
-
-  async function runAction(id: string, action: FounderSubmissionAction) {
-    if (action === 'delete' && !window.confirm('Bu founder kaydını kalıcı olarak silmek istediğinize emin misiniz?')) {
-      return;
+  async function runAction(row: FounderSubmissionRow, action: FounderSubmissionAction) {
+    if (action === 'reject' || action === 'delete') {
+      const ok = await confirm(
+        action === 'delete'
+          ? {
+              title: 'Başvuru silinsin mi?',
+              message: `${row.full_name || 'Bu founder'} kaydı kalıcı olarak silinir. Bu işlem geri alınamaz.`,
+              confirmLabel: 'Sil',
+              tone: 'danger',
+            }
+          : {
+              title: 'Başvuru reddedilsin mi?',
+              message: `${row.full_name || 'Bu founder'} başvurusu reddedilir. Admin notu kayda eklenir.`,
+              confirmLabel: 'Reddet',
+              tone: 'danger',
+            },
+      );
+      if (!ok) return;
     }
 
-    setBusyIds((prev) => [...prev, id]);
-    setError('');
-
-    try {
-      const response = await fetch(ACTION_API_URL, {
-        method: 'POST',
-        headers: getAdminHeaders({
-          Accept: 'application/json',
-          'Content-Type': 'application/json',
-        }),
-        body: JSON.stringify({
-          id,
-          action,
-          admin_comment: commentDrafts[id] || '',
-        }),
-      });
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) {
-        throw new Error((payload as { error?: string }).error || 'İşlem başarısız.');
-      }
-
-      await loadRows();
-    } catch (actionError) {
-      setError((actionError as Error)?.message || 'İşlem başarısız.');
-    } finally {
-      setBusyIds((prev) => prev.filter((entry) => entry !== id));
+    const canUndo = action === 'approve' || action === 'reject';
+    const result = await run(
+      row.id,
+      async () => {
+        await send(row.id, action);
+        return true;
+      },
+      {
+        success: SUCCESS_MESSAGES[action],
+        successToast: canUndo
+          ? {
+              actionLabel: 'Geri al',
+              onAction: async () => {
+                await run(`${row.id}:undo`, () => send(row.id, 'pending'), { success: 'Başvuru yeniden beklemede.' });
+                await resource.reload();
+                void refreshSummary();
+              },
+            }
+          : undefined,
+      },
+    );
+    if (result) {
+      await resource.reload();
+      void refreshSummary();
     }
   }
 
   async function copySurveyLink(row: FounderSubmissionRow) {
     const origin = window.location.origin;
-    const link = `${origin}/devuser/founder-survey?founder=${encodeURIComponent(row.id)}`;
+    const link = `${origin}/devuser/founder-survey?founder=${encodeURIComponent(row.id)}&token=${encodeURIComponent(row.vote_token ?? '')}`;
     try {
       await navigator.clipboard.writeText(link);
-      window.alert('Survey linki panoya kopyalandı.');
+      toast.success('Anket linki panoya kopyalandı.');
     } catch {
-      window.prompt('Linki kopyalayın:', link);
+      toast.info(`Link panoya kopyalanamadı. Elle kopyala: ${link}`, { durationMs: 20000 });
     }
   }
 
-  if (!active) return null;
-
-  const statCards = [
-    { label: 'Toplam Başvuru', value: stats.total },
-    { label: 'Bekleyen', value: stats.pending },
-    { label: 'Onaylı', value: stats.approved },
-    { label: 'Reddedilen', value: stats.rejected },
-  ];
+  const visibleRows = rows.filter((row) => statusFilter === 'all' || normalizeFounderStatus(row.status) === statusFilter);
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        {statCards.map((card) => (
-          <div key={card.label} className="rounded-card border border-line bg-white p-5">
-            <div className="text-[28px] font-extrabold leading-none text-ink">{card.value}</div>
-            <div className={cn('mt-3', SMALL_LABEL_CLASS)}>{card.label}</div>
-          </div>
-        ))}
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <AdminStatCard label="Toplam başvuru" value={resource.loaded ? stats.total : '-'} tone="blue" />
+        <AdminStatCard label="Bekleyen" value={resource.loaded ? stats.pending : '-'} tone="yellow" />
+        <AdminStatCard label="Onaylı" value={resource.loaded ? stats.approved : '-'} tone="green" />
+        <AdminStatCard label="Reddedilen" value={resource.loaded ? stats.rejected : '-'} tone="red" />
       </div>
 
-      <Card className="space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h3 className="text-xl font-extrabold tracking-tight text-ink">🚀 Founder Başvuruları</h3>
-          <Button variant="outline" size="sm" onClick={onBack}>← Menüye Dön</Button>
-        </div>
+      <section className="space-y-5 rounded-card border border-line bg-white p-5 sm:p-6">
+        <SectionHeading
+          title="Founder başvuruları"
+          actions={
+            <Button type="button" variant="outline" size="sm" onClick={() => void resource.reload()} disabled={resource.loading}>
+              {resource.loading ? 'Yenileniyor...' : 'Yenile'}
+            </Button>
+          }
+        />
 
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <AdminTabs
-            ariaLabel="Başvuru durumu"
-            tabs={STATUS_TABS}
-            active={statusFilter}
-            onChange={(key) => {
-              if (isStatusFilter(key)) setStatusFilter(key);
-            }}
-          />
-          <div className="pb-2 text-sm text-muted">{visibleCountLabel}</div>
-        </div>
+        <AdminTabs
+          idBase={IDBASE}
+          ariaLabel="Başvuru durumu"
+          tabs={STATUS_TABS.map((tab) => ({ ...tab, count: tab.key === 'pending' ? stats.pending : undefined }))}
+          active={statusFilter}
+          onChange={(key) => {
+            if (isStatusFilter(key)) setStatusFilter(key);
+          }}
+        />
 
-        <AdminFilterBar>
-          <input
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="İsim, proje, WhatsApp veya LinkedIn ara..."
-            className={cn(ADMIN_CONTROL_CLASS, 'w-auto min-w-[240px] flex-1')}
-          />
-          <Button variant="outline" onClick={() => void loadRows(statusFilter, search)}>Filtrele</Button>
-          <Button variant="primary" onClick={() => void loadRows()}>Yenile</Button>
-        </AdminFilterBar>
-
-        {error ? (
-          <div
-            role="alert"
-            className={cn(
-              'rounded-btn border px-4 py-3 text-sm font-medium',
-              TONE_STYLES.red.tint,
-              TONE_STYLES.red.border,
-              TONE_STYLES.red.text
-            )}
-          >
-            {error}
-          </div>
-        ) : null}
-
-        {listLoading ? (
-          <div role="status" className="flex flex-col items-center gap-3 py-10 text-sm text-muted">
-            <div
-              aria-hidden="true"
-              className="h-8 w-8 animate-spin rounded-full border-2 border-line border-t-brand-700"
+        <AdminTabPanel idBase={IDBASE} active={statusFilter} className="space-y-5">
+          <AdminFilterBar>
+            <label htmlFor={searchId} className="sr-only">
+              Founder başvurularında ara
+            </label>
+            <input
+              id={searchId}
+              type="search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="İsim, proje, WhatsApp veya LinkedIn ara"
+              className={cn(ADMIN_CONTROL_CLASS, 'w-auto min-w-[240px] flex-1')}
             />
-            <p>Founder başvuruları yükleniyor...</p>
-          </div>
-        ) : rows.length === 0 ? (
-          <AdminEmptyState title="Bu filtre için founder kaydı yok." />
-        ) : (
-          <div className="grid gap-4">
-            {rows
-              .filter((row) => statusFilter === 'all' || normalizeFounderStatus(row.status) === statusFilter)
-              .map((row) => {
-                const status = normalizeFounderStatus(row.status);
-                const isBusy = busyIds.includes(row.id);
-                const waUrl = buildWaUrl(row.whatsapp);
-                return (
-                  <article key={row.id} className="rounded-card border border-line bg-white p-5 md:p-6">
-                    <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
-                      <div>
-                        <div className="mb-2 flex flex-wrap gap-2">
-                          <AdminStatusBadge
-                            status={status}
-                            tone={status === 'approved' ? 'green' : status === 'rejected' ? 'red' : 'yellow'}
-                            label={status === 'approved' ? 'Onaylı' : status === 'rejected' ? 'Reddedildi' : 'Onay Bekliyor'}
-                          />
-                          <AdminStatusBadge status="date" tone="neutral" label={formatDate(row.created_at)} />
+            <span className="pb-3 text-sm text-muted" aria-live="polite">
+              {visibleRows.length} kayıt
+            </span>
+          </AdminFilterBar>
+
+          <LoadState loaded={resource.loaded} loading={resource.loading} error={resource.error} onRetry={() => void resource.reload()}>
+            {visibleRows.length === 0 ? (
+              <AdminEmptyState title="Bu filtre için founder kaydı yok." />
+            ) : (
+              <div className="grid gap-4">
+                {visibleRows.map((row) => {
+                  const status = normalizeFounderStatus(row.status);
+                  const busy = isBusy(row.id);
+                  const waUrl = buildWaUrl(row.whatsapp);
+                  const hintId = `${row.id}-survey-hint`;
+                  const noteId = `${row.id}-note`;
+                  return (
+                    <article key={row.id} className="rounded-card border border-line bg-white p-5 md:p-6">
+                      <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+                        <div>
+                          <div className="mb-2 flex flex-wrap gap-2">
+                            <AdminStatusBadge
+                              status={status}
+                              tone={status === 'approved' ? 'green' : status === 'rejected' ? 'red' : 'yellow'}
+                              label={STATUS_LABELS[status]}
+                            />
+                            <AdminStatusBadge status="date" tone="neutral" label={formatDateTime(row.created_at)} />
+                          </div>
+                          <h3 className="text-xl font-extrabold tracking-tight text-ink">{row.full_name || 'İsimsiz kayıt'}</h3>
+                          <p className="mt-1 text-muted">{row.project_name || 'Proje adı belirtilmedi'}</p>
                         </div>
-                        <h4 className="m-0 text-2xl font-extrabold tracking-tight text-ink">{row.full_name || 'İsimsiz kayıt'}</h4>
-                        <div className="mt-1.5 text-muted">{row.project_name || 'Proje adı belirtilmedi'}</div>
+                        <div className="flex max-w-[260px] flex-col items-end gap-1 text-right">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={!row.vote_token}
+                            aria-describedby={row.vote_token ? undefined : hintId}
+                            onClick={() => void copySurveyLink(row)}
+                          >
+                            Anket linkini kopyala
+                          </Button>
+                          {row.vote_token ? null : (
+                            <p id={hintId} className="text-xs text-muted">
+                              {NO_TOKEN_HINT}
+                            </p>
+                          )}
+                        </div>
                       </div>
-                      {status === 'approved' ? (
-                        <Button variant="outline" size="sm" onClick={() => void copySurveyLink(row)}>
-                          Survey Linkini Kopyala
+
+                      <div className="mb-4 grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))]">
+                        <InfoChip label="LinkedIn" value={row.linkedin_url} href={row.linkedin_url} />
+                        <InfoChip label="WhatsApp" value={row.whatsapp} href={waUrl || null} />
+                        <InfoChip label="Proje linki" value={row.project_url} href={row.project_url} />
+                      </div>
+
+                      <div className="rounded-card border border-line bg-band p-4">
+                        <div className={cn('mb-1.5', SMALL_LABEL_CLASS)}>Kısa açıklama</div>
+                        <div className="whitespace-pre-wrap leading-relaxed text-ink">
+                          {row.short_description || 'Açıklama bırakılmadı.'}
+                        </div>
+                      </div>
+
+                      <div className="mt-4">
+                        <label htmlFor={noteId} className="mb-2 block text-sm font-semibold text-ink">
+                          Admin notu
+                        </label>
+                        <textarea
+                          id={noteId}
+                          value={commentDrafts[row.id] || ''}
+                          onChange={(event) => setCommentDrafts((prev) => ({ ...prev, [row.id]: event.target.value }))}
+                          className={cn(ADMIN_CONTROL_CLASS, 'min-h-[90px] py-3')}
+                          placeholder="İç not, dönüş notu veya karar gerekçesi"
+                        />
+                        <p className="mt-1 text-xs text-muted">Not, bir sonraki durum değişikliğiyle kaydedilir.</p>
+                      </div>
+
+                      <div className="mt-4 flex flex-wrap gap-2">
+                        {status !== 'approved' ? (
+                          <Button type="button" variant="success" size="sm" disabled={busy} onClick={() => void runAction(row, 'approve')}>
+                            Onayla
+                          </Button>
+                        ) : null}
+                        {status !== 'pending' ? (
+                          <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void runAction(row, 'pending')}>
+                            Beklemeye al
+                          </Button>
+                        ) : null}
+                        {status !== 'rejected' ? (
+                          <Button type="button" variant="danger" size="sm" disabled={busy} onClick={() => void runAction(row, 'reject')}>
+                            Reddet
+                          </Button>
+                        ) : null}
+                        <Button type="button" variant="danger" size="sm" disabled={busy} onClick={() => void runAction(row, 'delete')}>
+                          Sil
                         </Button>
-                      ) : null}
-                    </div>
-
-                    <div className="mb-4 grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))]">
-                      <InfoChip label="LinkedIn" value={row.linkedin_url} href={row.linkedin_url} />
-                      <InfoChip label="WhatsApp" value={row.whatsapp} href={waUrl || null} />
-                    </div>
-
-                    <div className="rounded-card border border-line bg-band p-4">
-                      <div className={cn('mb-1.5', SMALL_LABEL_CLASS)}>Kısa Açıklama</div>
-                      <div className="whitespace-pre-wrap leading-relaxed text-ink">
-                        {row.short_description || 'Açıklama bırakılmadı.'}
                       </div>
-                    </div>
-
-                    <div className="mt-4">
-                      <div className={cn('mb-2', SMALL_LABEL_CLASS)}>Admin Notu</div>
-                      <textarea
-                        value={commentDrafts[row.id] || ''}
-                        onChange={(event) =>
-                          setCommentDrafts((prev) => ({
-                            ...prev,
-                            [row.id]: event.target.value,
-                          }))
-                        }
-                        className={cn(ADMIN_CONTROL_CLASS, 'min-h-[90px] py-3')}
-                        placeholder="İç not, dönüş notu veya karar gerekçesi..."
-                      />
-                    </div>
-
-                    <div className="mt-4 flex flex-wrap gap-2">
-                      <Button variant="success" size="sm" disabled={isBusy} onClick={() => void runAction(row.id, 'approve')}>
-                        Onayla
-                      </Button>
-                      <Button variant="outline" size="sm" disabled={isBusy} onClick={() => void runAction(row.id, 'pending')}>
-                        Beklemeye Al
-                      </Button>
-                      <Button variant="danger" size="sm" disabled={isBusy} onClick={() => void runAction(row.id, 'reject')}>
-                        Reddet
-                      </Button>
-                      <Button variant="danger" size="sm" disabled={isBusy} onClick={() => void runAction(row.id, 'delete')}>
-                        Sil
-                      </Button>
-                    </div>
-                  </article>
-                );
-              })}
-          </div>
-        )}
-      </Card>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </LoadState>
+        </AdminTabPanel>
+      </section>
     </div>
   );
 }
 
-function InfoChip({
-  label,
-  value,
-  href,
-}: {
-  label: string;
-  value: string | null;
-  href?: string | null;
-}) {
+function InfoChip({ label, value, href }: { label: string; value: string | null; href?: string | null }) {
   if (!value) return null;
+  const safeHref = href && /^https?:\/\//i.test(href) ? href : null;
   return (
     <div className="rounded-btn border border-line bg-band px-4 py-3">
       <div className={cn('mb-1.5', SMALL_LABEL_CLASS)}>{label}</div>
-      {href ? (
+      {safeHref ? (
         <a
-          href={href}
+          href={safeHref}
           target="_blank"
           rel="noopener noreferrer"
           className="break-all text-brand-700 underline underline-offset-4 hover:text-brand-800"

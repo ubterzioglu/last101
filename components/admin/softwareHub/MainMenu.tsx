@@ -1,77 +1,104 @@
-import { Card } from '@/components/ui/Card';
+'use client';
+
+import { useId } from 'react';
+import Link from 'next/link';
+import {
+  ACTIVE_SOFTWARE_HUB_SECTIONS,
+  ARCHIVED_SOFTWARE_HUB_SECTIONS,
+  type SoftwareHubSection,
+} from '@/constants/adminSoftwareHubSections';
 import { TONE_STYLES } from '@/components/site/tones';
-import type { SiteTone } from '@/components/site/tones';
 import { cn } from '@/lib/utils/cn';
-import type { MainMenuProps } from './types';
 
-type BadgeKind = 'pending' | 'draft' | 'always';
+export const SOFTWARE_HUB_BASE_HREF = '/admin/software-hub';
 
-interface MenuItem {
-  section: string;
-  icon: string;
-  title: string;
-  desc: string;
-  tone: SiteTone;
-  badge: { key: string; kind: BadgeKind; suffix: string };
+export function sectionHref(key: string): string {
+  return `${SOFTWARE_HUB_BASE_HREF}?section=${encodeURIComponent(key)}`;
 }
 
-const MENU_ITEMS: readonly MenuItem[] = [
-  { section: 'devuser', icon: '👤', title: 'Yeni Üye Onayla', desc: 'Developer topluluğuna katılan yeni üyeleri incele ve onayla.', tone: 'blue', badge: { key: 'devuser', kind: 'pending', suffix: 'onay bekliyor' } },
-  { section: 'tournament', icon: '🎲', title: 'Tavla Katılımcısı Onayla', desc: 'Tavla turnuvasına kayıt olan katılımcıları yönet ve playoff tablosunu düzenle.', tone: 'yellow', badge: { key: 'tavla', kind: 'pending', suffix: 'onay bekliyor' } },
-  { section: 'hackathon', icon: '💻', title: 'Vibecoding Onayla', desc: "Vibecoding Tournament'a kayıt olan takımları yönet ve onayla.", tone: 'green', badge: { key: 'vct', kind: 'pending', suffix: 'onay bekliyor' } },
-  { section: 'promote', icon: '📢', title: 'Promote Onayla', desc: 'Promote Your Product kayıtlarını yönet ve onayla.', tone: 'red', badge: { key: 'promote', kind: 'pending', suffix: 'onay bekliyor' } },
-  { section: 'cvopt', icon: '📄', title: 'CV Opt Onayla', desc: 'CV + LinkedIn iyileştirme başvurularını incele, sırayı yönet ve onayla.', tone: 'green', badge: { key: 'cvopt', kind: 'pending', suffix: 'onay bekliyor' } },
-  { section: 'typing', icon: '⌨️', title: 'Typing Onayla', desc: 'Klavye Hız Yarışması katılımcılarını yönet ve playoff tablosunu düzenle.', tone: 'blue', badge: { key: 'typing', kind: 'pending', suffix: 'onay bekliyor' } },
-  { section: 'discussion', icon: '💬', title: 'Discussion Onayla', desc: 'Yeni tartışma konusu başvurularını incele, onayla veya beklemeye al.', tone: 'yellow', badge: { key: 'discussion', kind: 'pending', suffix: 'onay bekliyor' } },
-  { section: 'news', icon: '📰', title: 'News Yönetimi', desc: 'Haberleri listele, kategori/durum güncelle ve gereksiz haberleri sil.', tone: 'blue', badge: { key: 'news', kind: 'draft', suffix: 'taslak' } },
-  { section: 'founders', icon: '🚀', title: 'Founder Başvuruları', desc: 'Founder kayıtlarını incele, onayla ve survey linkini paylaş.', tone: 'yellow', badge: { key: 'founders', kind: 'pending', suffix: 'onay bekliyor' } },
-  { section: 'founderSurvey', icon: '🗓️', title: 'Founder Event Survey', desc: 'Tarih slotlarını yönet ve founder oylarını canlı takip et.', tone: 'blue', badge: { key: 'founderSurvey', kind: 'always', suffix: 'oy kaydı' } },
-  { section: 'meeting', icon: '📅', title: 'Toplantı Anketi Sonuçları', desc: 'Tanışma toplantısı için katılımcı listesi ve tarih oyları.', tone: 'green', badge: { key: 'meeting', kind: 'always', suffix: 'katılımcı' } },
-];
+interface MainMenuProps {
+  /** Pending counts per section key (from /api/admin/summary); null = could not be loaded. */
+  pending: Readonly<Record<string, number | null | undefined>>;
+  showArchive: boolean;
+  onToggleArchive: () => void;
+}
 
-export default function MainMenu({ badges, pendingDevUsers, showSection }: MainMenuProps) {
-  const badgeCount = (item: MenuItem): number | string | null => {
-    const { key, kind } = item.badge;
-    if (key === 'devuser') return pendingDevUsers > 0 ? pendingDevUsers : null;
-    if (kind === 'always') return badges[key] ?? 0;
-    return Number(badges[key]) > 0 ? badges[key] : null;
-  };
+function SectionRow({ section, count }: { section: SoftwareHubSection; count: number | null | undefined }) {
+  return (
+    <li>
+      <Link
+        href={sectionHref(section.key)}
+        className="flex min-h-[56px] items-center gap-4 px-4 py-3 transition-colors hover:bg-band sm:px-5"
+      >
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-semibold text-ink">{section.label}</span>
+          <span className="block text-xs text-muted">{section.description}</span>
+        </span>
+        {count === null ? (
+          <span className={cn('shrink-0 text-xs font-semibold', TONE_STYLES.red.text)}>Sayı yüklenemedi</span>
+        ) : typeof count === 'number' && count > 0 ? (
+          <span
+            className={cn(
+              'shrink-0 rounded-full border px-2.5 py-0.5 text-xs font-bold',
+              TONE_STYLES.red.tint,
+              TONE_STYLES.red.border,
+              TONE_STYLES.red.text,
+            )}
+          >
+            {count} bekliyor
+          </span>
+        ) : null}
+      </Link>
+    </li>
+  );
+}
+
+/** Etkinlikler start page: active sections as a list, past events behind the "Arşiv" toggle. */
+export default function MainMenu({ pending, showArchive, onToggleArchive }: MainMenuProps) {
+  const archiveId = useId();
 
   return (
-    <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
-      {MENU_ITEMS.map((item) => {
-        const count = badgeCount(item);
-        return (
-          <Card
-            key={item.section}
-            variant="hoverable"
-            noPadding
-            className={cn('h-full', TONE_STYLES[item.tone].border)}
+    <div className="space-y-8">
+      <section aria-labelledby={`${archiveId}-active`} className="space-y-3">
+        <h2 id={`${archiveId}-active`} className="text-lg font-extrabold tracking-tight text-ink">
+          Aktif bölümler
+        </h2>
+        <ul className="divide-y divide-line rounded-card border border-line bg-white">
+          {ACTIVE_SOFTWARE_HUB_SECTIONS.map((section) => (
+            <SectionRow key={section.key} section={section} count={pending[section.key]} />
+          ))}
+        </ul>
+      </section>
+
+      <section className="space-y-3">
+        <button
+          type="button"
+          onClick={onToggleArchive}
+          aria-expanded={showArchive}
+          aria-controls={`${archiveId}-archive`}
+          className="inline-flex min-h-[44px] items-center gap-2 rounded-btn border border-line bg-white px-4 text-sm font-semibold text-ink transition-colors hover:border-ink"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={2}
+            className={cn('h-4 w-4 transition-transform', showArchive && 'rotate-90')}
+            aria-hidden="true"
           >
-            <button
-              type="button"
-              onClick={() => showSection(item.section)}
-              className="flex h-full min-h-[44px] w-full flex-col items-center rounded-card p-5 text-center sm:p-6"
-            >
-              <span aria-hidden="true" className="mb-3 text-4xl">{item.icon}</span>
-              <span className="mb-2 text-base font-bold text-ink">{item.title}</span>
-              <span className="text-sm text-muted">{item.desc}</span>
-              {count !== null && (
-                <span
-                  className={cn(
-                    'mt-3 inline-block rounded-full border px-3.5 py-1.5 text-xs font-semibold',
-                    TONE_STYLES.red.tint,
-                    TONE_STYLES.red.border,
-                    TONE_STYLES.red.text,
-                  )}
-                >
-                  {count} {item.badge.suffix}
-                </span>
-              )}
-            </button>
-          </Card>
-        );
-      })}
+            <path d="m9 6 6 6-6 6" />
+          </svg>
+          Arşiv ({ARCHIVED_SOFTWARE_HUB_SECTIONS.length})
+        </button>
+        <div id={`${archiveId}-archive`} className="space-y-3" hidden={!showArchive}>
+          <p className="text-sm text-muted">Geçmiş etkinlikler. Kayıtlar salt okunur açılır.</p>
+          <ul className="divide-y divide-line rounded-card border border-line bg-white">
+            {ARCHIVED_SOFTWARE_HUB_SECTIONS.map((section) => (
+              <SectionRow key={section.key} section={section} count={undefined} />
+            ))}
+          </ul>
+        </div>
+      </section>
     </div>
   );
 }
