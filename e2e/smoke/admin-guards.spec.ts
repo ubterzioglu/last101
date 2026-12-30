@@ -14,8 +14,9 @@ const API_ROOT = path.join(process.cwd(), 'app', 'api');
 const METHODS = ['GET', 'POST', 'PATCH', 'PUT', 'DELETE'] as const;
 type Method = (typeof METHODS)[number];
 
-// Login/session endpoints are intentionally reachable without a session.
-const PUBLIC_BY_DESIGN = new Set(['/api/admin/session']);
+// Login/session endpoints are intentionally reachable without a session:
+// GET reports `{ authenticated: false }`, DELETE clears a cookie, POST logs in.
+const PUBLIC_BY_DESIGN = new Set(['/api/admin/session', '/api/corner-author-verify']);
 
 const PROTECTED = /(^|\/)(admin($|\/|-)|[a-z-]*-admin-|corner-admin-|corner-author-)/;
 

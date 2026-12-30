@@ -30,8 +30,6 @@ const NOT_SLUG_REACHABLE = new Set([
  * lib/admin/cornerAuthorAuth.ts (owned by the admin branch). The static page
  * already wins over the [authorSlug] route; delete each entry once reserved.
  */
-const PENDING_ADMIN_RESERVATIONS = new Set(['yayin-ilkeleri']);
-
 describe('reserved author slugs', () => {
   const appSegments = collectTopLevelSegments(APP_DIR);
 
@@ -42,7 +40,7 @@ describe('reserved author slugs', () => {
   it.each(appSegments.filter((segment) => !NOT_SLUG_REACHABLE.has(segment)))(
     'reserves top-level app segment "%s"',
     (segment) => {
-      expect(isReservedAuthorSlug(segment) || PENDING_ADMIN_RESERVATIONS.has(segment)).toBe(true);
+      expect(isReservedAuthorSlug(segment)).toBe(true);
     },
   );
 

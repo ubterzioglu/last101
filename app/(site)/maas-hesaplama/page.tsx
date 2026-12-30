@@ -33,7 +33,7 @@ const FAQ_ITEMS = [
   {
     question: 'Brüt maaştan hangi kesintiler yapılır?',
     answer:
-      'Brüt maaştan dört temel sosyal sigorta kalemi kesilir: sağlık sigortası (Krankenversicherung, yaklaşık %7,3), emeklilik sigortası (Rentenversicherung, yaklaşık %9,3), işsizlik sigortası (Arbeitslosenversicherung, yaklaşık %1,3) ve bakım sigortası (Pflegeversicherung, yaklaşık %1,7). Bunların üstüne gelir vergisi (Lohnsteuer) ve varsa kilise vergisi (Kirchensteuer, yaklaşık %8-9 ek vergi) eklenir.',
+      'Brüt maaştan dört temel sosyal sigorta kalemi kesilir: sağlık sigortası (Krankenversicherung, yaklaşık %7,3), emeklilik sigortası (Rentenversicherung, yaklaşık %9,3), işsizlik sigortası (Arbeitslosenversicherung, yaklaşık %1,3) ve bakım sigortası (Pflegeversicherung, çocuklu çalışan için %1,8; 2027 başından itibaren çocuksuz çalışanlar için %2,7). Bunların üstüne gelir vergisi (Lohnsteuer) ve varsa kilise vergisi (Kirchensteuer, yaklaşık %8-9 ek vergi) eklenir.',
   },
   {
     question: 'Hesaplama ne kadar doğru ve resmî mi?',

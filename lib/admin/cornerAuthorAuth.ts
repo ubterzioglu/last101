@@ -81,6 +81,7 @@ export const RESERVED_AUTHOR_SLUGS = new Set([
   'haberler',
   'rehber',
   // Public pages
+  'yayin-ilkeleri',
   'hakkimizda',
   'iletisim',
   'topluluk',

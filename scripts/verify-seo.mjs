@@ -18,7 +18,7 @@ import * as cheerio from 'cheerio';
 const baseUrl = (process.env.SEO_VERIFY_BASE_URL || 'http://127.0.0.1:3000').replace(/\/$/, '');
 const FETCH_TIMEOUT_MS = 30_000;
 
-// lib/utils/gated-routes.ts TOOL_PREFIXES ile senkron tutulmalı.
+// lib/tools/registry.ts (gated-routes TOOL_PREFIXES) ile aynı olmalı; tests/verify-seo-sync.test.ts denetler.
 const TOOL_PREFIXES = [
   '/banka-secim',
   '/sigorta-secim',

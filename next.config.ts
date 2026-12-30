@@ -84,7 +84,7 @@ const nextConfig: NextConfig = {
       },
       {
         // Kök dizindeki sürümsüz statik dosyalar: orta vadeli cache + SWR
-          source: '/:file(almanya101\\.png|almanya101header\\.png|almanya101header\\.webp|yeniherologo\\.png|yeniherologo\\.avif|icon-192\\.png|icon-512\\.png|apple-touch-icon\\.png|favicon\\.ico|og\\.png)',
+          source: '/:file(almanya101\\.png|almanya101header\\.png|icon-192\\.png|icon-512\\.png|apple-touch-icon\\.png|favicon\\.ico|og\\.png)',
         headers: [
           { key: 'Cache-Control', value: 'public, max-age=604800, stale-while-revalidate=2592000' },
         ],

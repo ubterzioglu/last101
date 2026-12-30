@@ -47,5 +47,4 @@ export const SOCIAL_LINKS = {
 export const CONTACT_INFO = {
   email: 'info@almanya101.de',
   phone: '+49 173 956 9429',
-  address: 'Berlin, Almanya',
 } as const;

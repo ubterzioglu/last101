@@ -21,12 +21,12 @@ const FAQ_ITEMS = [
   {
     question: 'EU Mavi Kart (Blaue Karte EU) kimler için uygulanabilir?',
     answer:
-      'EU Mavi Kart, Almanya\'da tanınan bir üniversite diplomasına sahip ve Almanya\'da iş teklifi bulunan yabancı uyruklu nitelikli çalışanlar için tasarlanmıştır. 2024 itibarıyla yıllık brüt maaş eşiği genel meslekler için yaklaşık 45.300 Euro, mühendislik/BT/tıp gibi şortaj meslekleri için yaklaşık 41.000 Euro\'dur. Mavi Kart, 21 ay sonra kalıcı oturma iznine (Niederlassungserlaubnis) başvuru hakkı tanır.',
+      'EU Mavi Kart, Almanya\'da tanınan bir üniversite diplomasına sahip ve Almanya\'da iş teklifi bulunan yabancı uyruklu nitelikli çalışanlar için tasarlanmıştır. 2026\'da yıllık brüt maaş eşiği genel meslekler için 50.700 Euro; mühendislik, BT, tıp gibi kıtlık meslekleri ve son üç yılda mezun olanlar için 45.934,20 Euro\'dur. 2027 eşikleri henüz duyurulmadı. Mavi Kart, B1 Almanca ile 21 ay, aksi halde 27 ay sonra kalıcı oturma iznine (Niederlassungserlaubnis) başvuru hakkı tanır.',
   },
   {
     question: 'Chancenkarte (Fırsat Kartı) nedir, kimler başvurabilir?',
     answer:
-      'Chancenkarte, 2024\'te yürürlüğe giren ve iş teklifi olmaksızın Almanya\'ya gelerek iş aramana olanak tanıyan puanlı bir vize türüdür. Başvurmak için tanınan bir diploma ve puanlama sisteminden en az 6 puan alman gerekir; puanlar dil bilgisi, deneyim, yaş ve Almanya bağlantısı gibi kriterlerden elde edilir. Bir yıl süreyle Almanya\'da iş arayabilir, bu süre içinde haftada 20 saate kadar çalışabilirsin.',
+      'Chancenkarte, 2024\'te yürürlüğe giren ve iş teklifi olmaksızın Almanya\'ya gelerek iş aramana olanak tanıyan puanlı bir vize türüdür. Diploman Almanya\'da tam denk sayılıyorsa puan gerekmez. Aksi halde alındığı ülkede devletçe tanınan en az iki yıllık meslek eğitimi veya üniversite diploması, en az A1 Almanca ya da B2 İngilizce ve puan sisteminden en az 6 puan gerekir; puanlar dil bilgisi, deneyim, yaş ve Almanya bağlantısı gibi kriterlerden gelir. Bir yıl süreyle Almanya\'da iş arayabilir, bu süre içinde haftada 20 saate kadar çalışabilirsin.',
   },
   {
     question: 'Almanya çalışma vizesi için hangi belgeler gerekir?',
