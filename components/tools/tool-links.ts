@@ -1,7 +1,6 @@
-import { Briefcase, ClipboardCheck, Compass, HeartHandshake, type LucideIcon } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import type { SiteTone } from '@/components/site/tones';
-import { getToolCatalogItem, getToolHref } from '@/lib/tools/catalog';
-import type { ToolCatalogItem } from '@/lib/tools/types';
+import { getToolEntry, type ToolRegistryCategory } from '@/lib/tools/registry';
 
 export interface RelatedToolItem {
   href: string;
@@ -11,29 +10,29 @@ export interface RelatedToolItem {
   tone?: SiteTone;
 }
 
-const CATEGORY_STYLE: Record<ToolCatalogItem['category'], { icon: LucideIcon; tone: SiteTone }> = {
-  'Rota ve Strateji': { icon: Compass, tone: 'blue' },
-  'Kariyer ve Gelir': { icon: Briefcase, tone: 'green' },
-  'Hazırlık ve Yerleşim': { icon: ClipboardCheck, tone: 'orange' },
-  'Yaşam ve Destek': { icon: HeartHandshake, tone: 'yellow' },
+const CATEGORY_TONES: Record<ToolRegistryCategory, SiteTone> = {
+  'Rota ve Strateji': 'blue',
+  'Kariyer ve Gelir': 'green',
+  'Para ve Günlük Hayat': 'red',
+  'Hazırlık ve Yerleşim': 'orange',
+  'Yaşam ve Destek': 'yellow',
 };
 
-/** Maps tool slugs to ServiceGrid-compatible items, skipping unknown slugs. */
+/** Maps tool slugs to ServiceGrid-compatible items (any registry tool), skipping unknown slugs. */
 export function getRelatedToolItems(slugs: readonly string[] | undefined): RelatedToolItem[] {
   return (slugs ?? []).flatMap((slug) => {
-    const item = getToolCatalogItem(slug);
+    const item = getToolEntry(slug);
     if (!item) {
       return [];
     }
 
-    const style = CATEGORY_STYLE[item.category];
     return [
       {
-        href: getToolHref(slug),
-        icon: style.icon,
+        href: item.href,
+        icon: item.icon,
         title: item.title,
         description: item.description,
-        tone: style.tone,
+        tone: CATEGORY_TONES[item.category],
       },
     ];
   });

@@ -1,20 +1,33 @@
+import { CollectionPageJsonLd } from '@/components/seo/JsonLd';
 import { createMetadata } from '@/lib/seo/metadata';
+import { TOOL_REGISTRY, TOOLS_HUB_HREF } from '@/lib/tools/registry';
+import { CANONICAL_SITE_URL } from '@/lib/utils/constants';
 import { ToolHubView } from './ToolHubView';
 
+const TITLE = 'Almanya Araçları: Maaş, Vize, Banka ve Yol Seçimi';
+const DESCRIPTION =
+  'Almanya\'ya taşınırken ve yaşarken işine yarayacak bütün ücretsiz araçlar: maaş hesaplama, vize ve yol seçimi, banka ve sigorta, şehir uyumu, tatil planı ve Türkçe hizmet rehberi.';
+
 export const metadata = createMetadata({
-  title: 'Almanya Araçları Hub',
-  description:
-    'Almanya101 içindeki tüm interaktif araçları tek sayfada incele, kategori bazında gez ve ilgili araca doğrudan eriş.',
-  path: '/almanya-araclari',
+  title: TITLE,
+  description: DESCRIPTION,
+  path: TOOLS_HUB_HREF,
 });
 
 export default function AlmanyaAraclariPage() {
   return (
-    <ToolHubView
-      eyebrow="Almanya101 Araç Hub’ı"
-      title="Tüm araçları tek sayfada incele, "
-      accent="karşılaştır ve doğrudan aç"
-      description="Yol seçimi, iş bulma, maaş beklentisi, şehir uyumu, ilk 90 gün planı ve destek kanalları dahil tüm araçları tek merkezde topladık. Her kartta ne işe yaradığını görebilir ve ilgili araca butonla geçebilirsin."
-    />
+    <>
+      <CollectionPageJsonLd
+        title={TITLE}
+        description={DESCRIPTION}
+        url={`${CANONICAL_SITE_URL}${TOOLS_HUB_HREF}`}
+        items={TOOL_REGISTRY.map((tool) => ({ url: tool.href, name: tool.title }))}
+      />
+      <ToolHubView
+        title="Almanya'ya taşınırken ve yaşarken "
+        accent="kullanacağın bütün araçlar"
+        description="Yol ve vize seçimi, maaş hesaplama, banka ve sigorta, ilk 90 gün, şehir uyumu, tatil planı ve Türkçe hizmet veren uzmanlar. Her kartta aracın ne işe yaradığını ve nasıl açıldığını görürsün."
+      />
+    </>
   );
 }
