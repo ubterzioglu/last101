@@ -1,13 +1,19 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
-import { adminJsonFetch } from '@/components/admin/news/api';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import type { ServiceFinderCandidateRecord, ServiceFinderJobRecord } from '@/lib/serviceFinder/admin';
+import { useAdminSummary } from '@/components/admin/AdminSessionContext';
+import { useConfirm } from '@/components/admin/ui/AdminConfirm';
+import { AdminEmptyState } from '@/components/admin/ui/AdminEmptyState';
 import { ADMIN_CONTROL_CLASS, AdminField } from '@/components/admin/ui/AdminField';
+import { AdminNotice } from '@/components/admin/ui/AdminNotice';
+import { AdminStatusBadge, type AdminStatusTone } from '@/components/admin/ui/AdminStatusBadge';
 import { Chip } from '@/components/site/Chip';
 import { TONE_STYLES } from '@/components/site/tones';
 import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
+import { useAdminMutation } from '@/hooks/useAdminMutation';
+import { adminErrorMessage, adminFetch } from '@/lib/admin/adminFetch';
+import { formatDateTime } from '@/lib/admin/format';
 import { cn } from '@/lib/utils/cn';
 
 interface Template {
@@ -35,40 +41,80 @@ const emptyForm = {
   hard_cap_usd: 2,
 };
 
+const JOB_STATUS: Record<string, { label: string; tone: AdminStatusTone }> = {
+  queued: { label: 'Sırada', tone: 'neutral' },
+  running: { label: 'Çalışıyor', tone: 'blue' },
+  review: { label: 'İncelemede', tone: 'yellow' },
+  completed: { label: 'Tamamlandı', tone: 'green' },
+  failed: { label: 'Başarısız', tone: 'red' },
+  cancelled: { label: 'İptal edildi', tone: 'neutral' },
+  budget_stopped: { label: 'Bütçe limiti', tone: 'orange' },
+};
+
+const CANDIDATE_STATUS: Record<string, { label: string; tone: AdminStatusTone }> = {
+  pending: { label: 'Bekliyor', tone: 'yellow' },
+  needs_edit: { label: 'Düzenleme gerekli', tone: 'orange' },
+  approved: { label: 'Onaylandı', tone: 'green' },
+  published: { label: 'Yayında', tone: 'green' },
+  rejected: { label: 'Reddedildi', tone: 'red' },
+};
+
+function jobStatus(status: string) {
+  return JOB_STATUS[status] ?? { label: status, tone: 'neutral' as const };
+}
+
+function candidateStatus(status: string) {
+  return CANDIDATE_STATUS[status] ?? { label: status, tone: 'neutral' as const };
+}
+
+function usd(value: number | string | null | undefined, digits = 2) {
+  return `$${Number(value || 0).toFixed(digits)}`;
+}
+
+/** "Otomatik Tarama" sekmesi: Service Finder tarama işleri, adaylar ve olay günlüğü. */
 export function ServiceFinderAdminClient() {
+  const { confirm } = useConfirm();
+  const { refresh: refreshSummary } = useAdminSummary();
+  const mutation = useAdminMutation();
   const [templates, setTemplates] = useState<Template[]>([]);
   const [jobs, setJobs] = useState<ServiceFinderJobRecord[]>([]);
+  const [jobsLoaded, setJobsLoaded] = useState(false);
   const [form, setForm] = useState(emptyForm);
+  const [formError, setFormError] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [detail, setDetail] = useState<JobDetail | null>(null);
-  const [message, setMessage] = useState('');
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [loadError, setLoadError] = useState('');
 
   const loadJobs = useCallback(async () => {
     try {
-      const payload = await adminJsonFetch<{ items: ServiceFinderJobRecord[] }>('/api/admin/service-finder/jobs');
-      setJobs(payload.items);
-    } catch (err) {
-      setError((err as Error).message);
+      const payload = await adminFetch<{ items?: ServiceFinderJobRecord[] }>('/api/admin/service-finder/jobs');
+      setJobs(payload.items ?? []);
+      setLoadError('');
+    } catch (error) {
+      setLoadError(adminErrorMessage(error, 'Tarama işleri yüklenemedi.'));
+    } finally {
+      setJobsLoaded(true);
     }
   }, []);
 
   const loadTemplates = useCallback(async () => {
     try {
-      const payload = await adminJsonFetch<{ items: Template[] }>('/api/admin/service-finder/templates');
-      setTemplates(payload.items);
-    } catch (err) {
-      setError((err as Error).message);
+      const payload = await adminFetch<{ items?: Template[] }>('/api/admin/service-finder/templates');
+      setTemplates(payload.items ?? []);
+    } catch (error) {
+      setLoadError(adminErrorMessage(error, 'Meslek şablonları yüklenemedi.'));
     }
   }, []);
 
   const loadDetail = useCallback(async (id: string) => {
+    setDetailLoading(true);
     try {
-      const payload = await adminJsonFetch<JobDetail>(`/api/admin/service-finder/jobs/${id}`);
-      setDetail(payload);
-    } catch (err) {
-      setError((err as Error).message);
+      setDetail(await adminFetch<JobDetail>(`/api/admin/service-finder/jobs/${id}`));
+    } catch (error) {
+      setLoadError(adminErrorMessage(error, 'İş detayı yüklenemedi.'));
+    } finally {
+      setDetailLoading(false);
     }
   }, []);
 
@@ -83,221 +129,319 @@ export function ServiceFinderAdminClient() {
 
   function applyTemplate(templateId: string) {
     const tpl = templates.find((t) => t.id === templateId);
-    setForm((s) => ({
-      ...s,
-      template_id: templateId,
-      provider_type: tpl?.provider_type ?? s.provider_type,
-    }));
+    setForm((s) => ({ ...s, template_id: templateId, provider_type: tpl?.provider_type ?? s.provider_type }));
   }
 
-  async function createJob() {
-    setError('');
-    setMessage('');
-    setBusy(true);
-    try {
-      await adminJsonFetch('/api/admin/service-finder/jobs', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...form, location_label: form.location_label || form.city }),
-      });
-      setMessage('İş oluşturuldu.');
-      setForm(emptyForm);
-      await loadJobs();
-    } catch (err) {
-      setError((err as Error).message);
-    } finally {
-      setBusy(false);
+  async function createJob(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!form.provider_type.trim() || !form.city.trim()) {
+      setFormError('Meslek türü ve şehir zorunlu.');
+      return;
     }
+    if (form.hard_cap_usd < form.soft_cap_usd) {
+      setFormError('Kesin limit, uyarı limitinden küçük olamaz.');
+      return;
+    }
+    setFormError('');
+    const result = await mutation.run(
+      'create-job',
+      () =>
+        adminFetch('/api/admin/service-finder/jobs', {
+          method: 'POST',
+          body: { ...form, location_label: form.location_label || form.city },
+        }),
+      { success: 'Tarama işi oluşturuldu.' },
+    );
+    if (result === undefined) return;
+    setForm(emptyForm);
+    await loadJobs();
   }
 
-  async function runJob(id: string) {
-    setError('');
-    setMessage('');
-    setBusy(true);
-    try {
-      const res = await adminJsonFetch<{ status?: string; candidates?: number }>(`/api/admin/service-finder/jobs/${id}/run`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({}),
-      });
-      setMessage(`Tarama çalıştı: ${res.status ?? 'tamam'}${res.candidates != null ? ` (${res.candidates} aday)` : ''}`);
-      await loadJobs();
-      if (selectedId === id) await loadDetail(id);
-    } catch (err) {
-      setError((err as Error).message);
-    } finally {
-      setBusy(false);
-    }
+  async function runJob(job: ServiceFinderJobRecord) {
+    const ok = await confirm({
+      title: 'Tarama çalıştırılsın mı?',
+      message: (
+        <>
+          <p>
+            &quot;{job.title}&quot; için ücretli arama ve çıkarım istekleri yapılır. Bu iş şu ana kadar {usd(job.cost_total_usd, 3)} harcadı.
+          </p>
+          <p className="mt-2">
+            Uyarı limiti {usd(job.soft_cap_usd)}, kesin limit {usd(job.hard_cap_usd)}. Kesin limite ulaşınca tarama durur.
+          </p>
+        </>
+      ),
+      confirmLabel: 'Taramayı çalıştır',
+    });
+    if (!ok) return;
+    const result = await mutation.run(
+      `run-${job.id}`,
+      () => adminFetch<{ status?: string; candidates?: number }>(`/api/admin/service-finder/jobs/${job.id}/run`, { method: 'POST', body: {} }),
+      {
+        success: (res) =>
+          `Tarama tamamlandı: ${jobStatus(res.status ?? 'completed').label}${res.candidates != null ? `, ${res.candidates} aday` : ''}.`,
+      },
+    );
+    if (result === undefined) return;
+    await loadJobs();
+    if (selectedId === job.id) await loadDetail(job.id);
+    void refreshSummary();
   }
 
-  async function reviewCandidate(candidateId: string, action: 'approve' | 'reject') {
-    setError('');
-    setBusy(true);
-    try {
-      await adminJsonFetch(`/api/admin/service-finder/candidates/${candidateId}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action }),
+  async function reviewCandidate(candidate: ServiceFinderCandidateRecord, action: 'approve' | 'reject') {
+    if (action === 'reject') {
+      const ok = await confirm({
+        title: 'Aday reddedilsin mi?',
+        message: `"${candidate.canonical_name}" rehbere eklenmez.`,
+        confirmLabel: 'Reddet',
+        tone: 'danger',
       });
-      setMessage(action === 'approve' ? 'Aday onaylandı ve rehbere eklendi.' : 'Aday reddedildi.');
-      if (selectedId) await loadDetail(selectedId);
-    } catch (err) {
-      setError((err as Error).message);
-    } finally {
-      setBusy(false);
+      if (!ok) return;
     }
+    const result = await mutation.run(
+      `candidate-${candidate.id}`,
+      () => adminFetch(`/api/admin/service-finder/candidates/${candidate.id}`, { method: 'PATCH', body: { action } }),
+      { success: action === 'approve' ? `"${candidate.canonical_name}" onaylandı ve rehbere eklendi.` : 'Aday reddedildi.' },
+    );
+    if (result === undefined) return;
+    if (selectedId) await loadDetail(selectedId);
+    void refreshSummary();
   }
+
+  const creating = mutation.isBusy('create-job');
 
   return (
-    <div className="grid gap-6 xl:grid-cols-[380px_minmax(0,1fr)]">
-      <div className="space-y-5">
-        <Card>
-          <h2 className="text-2xl font-extrabold tracking-tight text-ink">Yeni Tarama İşi</h2>
-          {message ? (
-            <div className={cn('mt-3 rounded-btn border px-4 py-3 text-sm', TONE_STYLES.green.tint, TONE_STYLES.green.border, TONE_STYLES.green.text)}>{message}</div>
-          ) : null}
-          {error ? (
-            <div role="alert" className={cn('mt-3 rounded-btn border px-4 py-3 text-sm', TONE_STYLES.red.tint, TONE_STYLES.red.border, TONE_STYLES.red.text)}>{error}</div>
-          ) : null}
+    <div className="space-y-6">
+      {loadError ? (
+        <AdminNotice
+          action={
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                setLoadError('');
+                void loadJobs();
+                void loadTemplates();
+              }}
+            >
+              Tekrar dene
+            </Button>
+          }
+        >
+          {loadError}
+        </AdminNotice>
+      ) : null}
 
-          <div className="mt-4 space-y-4">
-            <AdminField label="Meslek Şablonu">
-              <select
-                value={form.template_id}
-                onChange={(e) => applyTemplate(e.target.value)}
-                className={ADMIN_CONTROL_CLASS}
-              >
-                <option value="">— Şablon seç —</option>
+      <div className="grid gap-6 xl:grid-cols-[380px_minmax(0,1fr)]">
+        <div className="space-y-6">
+          <form onSubmit={createJob} noValidate className="space-y-4 rounded-card border border-line bg-white p-6">
+            <h2 className="text-lg font-extrabold tracking-tight text-ink">Yeni tarama işi</h2>
+            <AdminField label="Meslek şablonu" hint="Şablon seçince meslek türü otomatik dolar.">
+              <select value={form.template_id} onChange={(e) => applyTemplate(e.target.value)} className={ADMIN_CONTROL_CLASS}>
+                <option value="">Şablon seç</option>
                 {templates.map((t) => (
-                  <option key={t.id} value={t.id}>{t.label} ({t.provider_type})</option>
+                  <option key={t.id} value={t.id}>
+                    {t.label} ({t.provider_type})
+                  </option>
                 ))}
               </select>
             </AdminField>
-            <Input label="Provider Type" value={form.provider_type} onChange={(v) => setForm((s) => ({ ...s, provider_type: v }))} placeholder="doctor, lawyer..." />
-            <Input label="Şehir" value={form.city} onChange={(v) => setForm((s) => ({ ...s, city: v, location_label: v }))} placeholder="Dortmund" />
+            <AdminField label="Meslek türü" hint="Örnek: doctor, lawyer">
+              <input
+                value={form.provider_type}
+                onChange={(e) => setForm((s) => ({ ...s, provider_type: e.target.value }))}
+                className={ADMIN_CONTROL_CLASS}
+                required
+              />
+            </AdminField>
+            <AdminField label="Şehir">
+              <input
+                value={form.city}
+                onChange={(e) => setForm((s) => ({ ...s, city: e.target.value, location_label: e.target.value }))}
+                placeholder="Dortmund"
+                className={ADMIN_CONTROL_CLASS}
+                required
+              />
+            </AdminField>
             <div className="grid grid-cols-3 gap-3">
-              <Input label="Maks. Aday" type="number" value={String(form.max_candidates)} onChange={(v) => setForm((s) => ({ ...s, max_candidates: Number(v) || 10 }))} />
-              <Input label="Soft $" type="number" value={String(form.soft_cap_usd)} onChange={(v) => setForm((s) => ({ ...s, soft_cap_usd: Number(v) || 1 }))} />
-              <Input label="Hard $" type="number" value={String(form.hard_cap_usd)} onChange={(v) => setForm((s) => ({ ...s, hard_cap_usd: Number(v) || 2 }))} />
+              <AdminField label="Maks. aday">
+                <input
+                  type="number"
+                  min="1"
+                  max="50"
+                  value={String(form.max_candidates)}
+                  onChange={(e) => setForm((s) => ({ ...s, max_candidates: Number(e.target.value) || 10 }))}
+                  className={ADMIN_CONTROL_CLASS}
+                />
+              </AdminField>
+              <AdminField label="Uyarı $">
+                <input
+                  type="number"
+                  min="0"
+                  step="0.5"
+                  value={String(form.soft_cap_usd)}
+                  onChange={(e) => setForm((s) => ({ ...s, soft_cap_usd: Number(e.target.value) || 1 }))}
+                  className={ADMIN_CONTROL_CLASS}
+                />
+              </AdminField>
+              <AdminField label="Kesin $">
+                <input
+                  type="number"
+                  min="0"
+                  step="0.5"
+                  value={String(form.hard_cap_usd)}
+                  onChange={(e) => setForm((s) => ({ ...s, hard_cap_usd: Number(e.target.value) || 2 }))}
+                  className={ADMIN_CONTROL_CLASS}
+                />
+              </AdminField>
             </div>
-            <Button type="button" disabled={busy} onClick={createJob} className="w-full">
-              İş Oluştur
+            {formError ? <AdminNotice>{formError}</AdminNotice> : null}
+            <Button type="submit" disabled={creating} className="w-full">
+              {creating ? 'Oluşturuluyor...' : 'İş Oluştur'}
             </Button>
-          </div>
-        </Card>
+          </form>
 
-        <Card>
-          <h3 className="text-lg font-extrabold text-ink">İşler</h3>
-          <div className="mt-3 space-y-2">
-            {jobs.length === 0 ? <p className="text-sm text-muted">Henüz iş yok.</p> : null}
-            {jobs.map((job) => (
-              <button
-                key={job.id}
-                onClick={() => setSelectedId(job.id)}
-                className={cn(
-                  'flex min-h-[44px] w-full flex-col gap-1 rounded-btn border px-3 py-2.5 text-left text-sm transition-colors',
-                  selectedId === job.id ? 'border-brand-700 bg-brand-50 text-brand-800' : 'border-line bg-white hover:bg-band'
-                )}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-semibold text-ink">{job.title}</span>
-                  <Chip className="px-2 py-0.5 text-[10px] uppercase tracking-wide">{job.status}</Chip>
+          <section aria-labelledby="sf-jobs-heading" className="rounded-card border border-line bg-white p-6">
+            <h2 id="sf-jobs-heading" className="text-lg font-extrabold tracking-tight text-ink">
+              İşler
+            </h2>
+            {!jobsLoaded ? (
+              <p className="mt-3 text-sm text-muted" role="status">
+                Yükleniyor...
+              </p>
+            ) : jobs.length === 0 ? (
+              <p className="mt-3 text-sm text-muted">Henüz tarama işi yok. Soldaki formdan ilk işi oluştur.</p>
+            ) : (
+              <ul className="mt-3 space-y-2">
+                {jobs.map((job) => {
+                  const status = jobStatus(job.status);
+                  const selected = selectedId === job.id;
+                  return (
+                    <li key={job.id}>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedId(job.id)}
+                        aria-pressed={selected}
+                        className={cn(
+                          'flex min-h-[44px] w-full flex-col gap-1 rounded-btn border px-3 py-2.5 text-left text-sm transition-colors',
+                          selected ? 'border-brand-700 bg-brand-50 text-brand-800' : 'border-line bg-white hover:bg-band',
+                        )}
+                      >
+                        <span className="flex items-center justify-between gap-2">
+                          <span className="font-semibold text-ink">{job.title}</span>
+                          <AdminStatusBadge status={job.status} label={status.label} tone={status.tone} />
+                        </span>
+                        <span className="text-xs text-muted">
+                          {usd(job.cost_total_usd, 3)} / {usd(job.hard_cap_usd)} · {formatDateTime(job.created_at)}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
+        </div>
+
+        <section aria-label="İş detayı" className="rounded-card border border-line bg-white p-6">
+          {!detail ? (
+            <p className="text-sm text-muted">{detailLoading ? 'İş detayı yükleniyor...' : 'Detay için bir iş seç.'}</p>
+          ) : (
+            <div className={cn('space-y-6', detailLoading && 'opacity-70')}>
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h2 className="text-xl font-extrabold tracking-tight text-ink">{detail.job.title}</h2>
+                  <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted">
+                    <AdminStatusBadge
+                      status={detail.job.status}
+                      label={jobStatus(detail.job.status).label}
+                      tone={jobStatus(detail.job.status).tone}
+                    />
+                    <span>
+                      {detail.job.search_requests} arama, {detail.job.extract_requests} çıkarım, {detail.job.classify_requests} sınıflandırma
+                    </span>
+                    <span>Maliyet {usd(detail.job.cost_total_usd, 3)}</span>
+                  </p>
+                  {detail.job.last_error_message ? (
+                    <p className={cn('mt-2 text-sm', TONE_STYLES.red.text)}>Son hata: {detail.job.last_error_message}</p>
+                  ) : null}
                 </div>
-                <span className="text-xs text-muted">${Number(job.cost_total_usd).toFixed(3)} / ${Number(job.hard_cap_usd).toFixed(2)}</span>
-              </button>
-            ))}
-          </div>
-        </Card>
-      </div>
+                <Button type="button" disabled={mutation.isBusy(`run-${detail.job.id}`)} onClick={() => void runJob(detail.job)}>
+                  {mutation.isBusy(`run-${detail.job.id}`) ? 'Tarama çalışıyor...' : 'Taramayı Çalıştır'}
+                </Button>
+              </div>
 
-      <Card>
-        {!detail ? (
-          <p className="text-sm text-muted">Detay için soldan bir iş seçin.</p>
-        ) : (
-          <div className="space-y-5">
-            <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h3 className="text-xl font-extrabold text-ink">{detail.job.title}</h3>
-                <p className="text-sm text-muted">
-                  {detail.job.status} • {detail.job.search_requests} arama / {detail.job.extract_requests} extract / {detail.job.classify_requests} sınıf •
-                  ${Number(detail.job.cost_total_usd).toFixed(3)}
-                </p>
-              </div>
-              <Button type="button" variant="success" disabled={busy} onClick={() => runJob(detail.job.id)}>
-                Taramayı Çalıştır
-              </Button>
-            </div>
-
-            <div>
-              <h4 className="mb-2 text-sm font-semibold uppercase tracking-wide text-muted">Adaylar ({detail.candidates.length})</h4>
-              <div className="space-y-3">
-                {detail.candidates.map((c) => (
-                  <div key={c.id} className="rounded-card border border-line bg-white p-4">
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-semibold text-ink">{c.canonical_name}</span>
-                          <Chip className="px-2 py-0.5 text-[10px]">{c.provider_type}</Chip>
-                          <Chip tone="brand" className="px-2 py-0.5 text-[10px]">%{Number(c.confidence_score).toFixed(0)}</Chip>
-                          <Chip className="px-2 py-0.5 text-[10px] text-muted">{c.review_status}</Chip>
-                        </div>
-                        <div className="mt-1 text-xs text-muted">
-                          {c.city} {c.profession_label ? `• ${c.profession_label}` : ''} {c.website_url ? `• ${c.website_url}` : ''}
-                        </div>
-                        {c.contacts?.length ? (
-                          <div className="mt-1 text-xs text-muted">
-                            {c.contacts.map((ct) => `${ct.type}: ${ct.value}`).join(' · ')}
+                <h3 className="mb-3 text-sm font-bold text-ink">Adaylar ({detail.candidates.length})</h3>
+                {detail.candidates.length === 0 ? (
+                  <AdminEmptyState title="Henüz aday yok" description="Taramayı çalıştırınca bulunan adaylar burada listelenir." />
+                ) : (
+                  <ul className="divide-y divide-line rounded-card border border-line">
+                    {detail.candidates.map((c) => {
+                      const status = candidateStatus(c.review_status);
+                      const reviewable = c.review_status === 'pending' || c.review_status === 'needs_edit';
+                      const busy = mutation.isBusy(`candidate-${c.id}`);
+                      return (
+                        <li key={c.id} className="flex flex-wrap items-start justify-between gap-3 p-4">
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-semibold text-ink">{c.canonical_name}</span>
+                              <Chip>{c.provider_type}</Chip>
+                              <Chip tone="brand">Güven %{Number(c.confidence_score).toFixed(0)}</Chip>
+                              <AdminStatusBadge status={c.review_status} label={status.label} tone={status.tone} />
+                            </div>
+                            <p className="mt-1 break-all text-xs text-muted">
+                              {[c.city, c.profession_label, c.website_url].filter(Boolean).join(' · ')}
+                            </p>
+                            {c.contacts?.length ? (
+                              <p className="mt-1 break-all text-xs text-muted">
+                                {c.contacts.map((ct) => `${ct.type}: ${ct.value}`).join(' · ')}
+                              </p>
+                            ) : null}
                           </div>
-                        ) : null}
-                      </div>
-                      {c.review_status === 'pending' ? (
-                        <div className="flex gap-2">
-                          <Button size="sm" variant="success" onClick={() => reviewCandidate(c.id, 'approve')} disabled={busy}>Onayla</Button>
-                          <Button size="sm" variant="danger" onClick={() => reviewCandidate(c.id, 'reject')} disabled={busy}>Reddet</Button>
-                        </div>
-                      ) : null}
-                    </div>
-                  </div>
-                ))}
-                {detail.candidates.length === 0 ? <p className="text-sm text-muted">Henüz aday yok. Taramayı çalıştırın.</p> : null}
+                          {reviewable ? (
+                            <div className="flex gap-2">
+                              <Button variant="success" onClick={() => void reviewCandidate(c, 'approve')} disabled={busy}>
+                                Onayla
+                              </Button>
+                              <Button variant="outline" onClick={() => void reviewCandidate(c, 'reject')} disabled={busy}>
+                                Reddet
+                              </Button>
+                            </div>
+                          ) : null}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
               </div>
-            </div>
 
-            <div>
-              <h4 className="mb-2 text-sm font-semibold uppercase tracking-wide text-muted">Olaylar</h4>
-              <div className="max-h-64 space-y-1 overflow-y-auto text-xs">
-                {detail.events.map((ev) => (
-                  <div
-                    key={ev.id}
-                    className={cn(
-                      'rounded-tile px-2 py-1',
-                      ev.event_level === 'warn' || ev.event_level === 'error'
-                        ? cn(TONE_STYLES.red.tint, TONE_STYLES.red.text)
-                        : 'bg-band text-muted'
-                    )}
-                  >
-                    <span className="font-mono text-muted">{ev.event_type}</span> — {ev.message}
-                  </div>
-                ))}
+              <div>
+                <h3 className="mb-3 text-sm font-bold text-ink">Olay günlüğü</h3>
+                {detail.events.length === 0 ? (
+                  <p className="text-sm text-muted">Kayıtlı olay yok.</p>
+                ) : (
+                  <ol className="max-h-64 space-y-1 overflow-y-auto text-xs">
+                    {detail.events.map((ev) => (
+                      <li
+                        key={ev.id}
+                        className={cn(
+                          'rounded-tile px-2 py-1.5',
+                          ev.event_level === 'warn' || ev.event_level === 'error'
+                            ? cn(TONE_STYLES.red.wash, TONE_STYLES.red.text)
+                            : 'bg-band text-ink',
+                        )}
+                      >
+                        <span className="font-mono text-muted">{ev.event_type}</span>: {ev.message}
+                      </li>
+                    ))}
+                  </ol>
+                )}
               </div>
             </div>
-          </div>
-        )}
-      </Card>
+          )}
+        </section>
+      </div>
     </div>
-  );
-}
-
-function Input({ label, value, onChange, type = 'text', placeholder }: { label: string; value: string; onChange: (v: string) => void; type?: string; placeholder?: string }) {
-  return (
-    <AdminField label={label}>
-      <input
-        type={type}
-        value={value}
-        placeholder={placeholder}
-        onChange={(e) => onChange(e.target.value)}
-        className={ADMIN_CONTROL_CLASS}
-      />
-    </AdminField>
   );
 }

@@ -1,16 +1,21 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useEffect, useState } from 'react';
+import { useAdminSummary } from '@/components/admin/AdminSessionContext';
+import { useConfirm } from '@/components/admin/ui/AdminConfirm';
 import { AdminEmptyState } from '@/components/admin/ui/AdminEmptyState';
 import { ADMIN_CONTROL_CLASS } from '@/components/admin/ui/AdminField';
-import { AdminPageHeader } from '@/components/admin/ui/AdminPageHeader';
+import { AdminFilterBar } from '@/components/admin/ui/AdminFilterBar';
+import { AdminNotice } from '@/components/admin/ui/AdminNotice';
+import { AdminPagination } from '@/components/admin/ui/AdminPagination';
+import { AdminStatCard } from '@/components/admin/ui/AdminStatCard';
 import { AdminStatusBadge } from '@/components/admin/ui/AdminStatusBadge';
 import { Chip } from '@/components/site/Chip';
-import { TONE_STYLES, type SiteTone } from '@/components/site/tones';
 import { Button } from '@/components/ui/Button';
-import { clearAdminAuth, getAdminHeaders } from '@/lib/admin/clientAuth';
-import { useAdminGate } from '@/hooks/useAdminGate';
+import { useAdminMutation } from '@/hooks/useAdminMutation';
+import { useAdminResource } from '@/hooks/useAdminResource';
+import { adminFetch } from '@/lib/admin/adminFetch';
+import { formatDateTime } from '@/lib/admin/format';
 import { cn } from '@/lib/utils/cn';
 
 type SubmissionStatus = 'all' | 'pending' | 'approved' | 'rejected';
@@ -40,10 +45,20 @@ interface SubmissionStats {
   rejected: number;
 }
 
+interface SubmissionData {
+  items: SubmissionRow[];
+  total: number;
+  stats: SubmissionStats;
+}
+
 const LIST_API_URL = '/api/provider-submissions-admin-list';
 const ACTION_API_URL = '/api/provider-submissions-admin-action';
+const PAGE_SIZE = 25;
+
+const EMPTY_DATA: SubmissionData = { items: [], total: 0, stats: { total: 0, pending: 0, approved: 0, rejected: 0 } };
+
 const TYPE_OPTIONS = [
-  { value: 'all', label: 'Tümü' },
+  { value: 'all', label: 'Tüm türler' },
   { value: 'doctor', label: 'Doktor' },
   { value: 'lawyer', label: 'Avukat' },
   { value: 'terapist', label: 'Terapist' },
@@ -59,424 +74,328 @@ const TYPE_OPTIONS = [
   { value: 'tamirci_boyaci', label: 'Tamirci / Boyacı' },
 ] as const;
 
-function formatDate(value: string | null) {
-  if (!value) return '-';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return '-';
-  return date.toLocaleString('tr-TR', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-}
+const STATUS_LABELS: Record<Exclude<SubmissionStatus, 'all'>, string> = {
+  pending: 'Bekliyor',
+  approved: 'Onaylandı',
+  rejected: 'Reddedildi',
+};
 
 function getTypeLabel(value: string) {
   return TYPE_OPTIONS.find((item) => item.value === value)?.label || value;
 }
 
-export default function ProviderSubmissionsAdminClient() {
-  const router = useRouter();
-  const gateStatus = useAdminGate();
-  const authed = gateStatus === 'authed';
+function normalizeStatus(value: string | undefined): SubmissionStatus {
+  return value === 'all' || value === 'approved' || value === 'rejected' || value === 'pending' ? value : 'pending';
+}
 
-  const [rows, setRows] = useState<SubmissionRow[]>([]);
-  const [stats, setStats] = useState<SubmissionStats>({
-    total: 0,
-    pending: 0,
-    approved: 0,
-    rejected: 0,
-  });
-  const [statusFilter, setStatusFilter] = useState<SubmissionStatus>('pending');
-  const [typeFilter, setTypeFilter] = useState<string>('all');
+function selectData(payload: unknown): SubmissionData {
+  const value = (payload ?? {}) as Partial<SubmissionData> & { stats?: Partial<SubmissionStats> };
+  return {
+    items: Array.isArray(value.items) ? value.items : [],
+    total: Number(value.total || 0),
+    stats: {
+      total: Number(value.stats?.total || 0),
+      pending: Number(value.stats?.pending || 0),
+      approved: Number(value.stats?.approved || 0),
+      rejected: Number(value.stats?.rejected || 0),
+    },
+  };
+}
+
+interface ProviderSubmissionsAdminClientProps {
+  /** `?status=` from the URL (pending by default). */
+  initialStatus?: string;
+  /** Called with the new status filter so the page can keep it in the URL. */
+  onStatusChange?: (status: SubmissionStatus) => void;
+}
+
+/** "Kullanıcı Önerileri" sekmesi: kullanıcıların gönderdiği hizmet önerilerini onayla, reddet veya sil. */
+export default function ProviderSubmissionsAdminClient({ initialStatus, onStatusChange }: ProviderSubmissionsAdminClientProps) {
+  const { confirm } = useConfirm();
+  const { refresh: refreshSummary } = useAdminSummary();
+  const mutation = useAdminMutation();
+  const [statusFilter, setStatusFilter] = useState<SubmissionStatus>(() => normalizeStatus(initialStatus));
+  const [typeFilter, setTypeFilter] = useState('all');
   const [search, setSearch] = useState('');
-  const [listLoading, setListLoading] = useState(false);
-  const [listError, setListError] = useState('');
-  const [actionError, setActionError] = useState('');
-  const [busyIds, setBusyIds] = useState<string[]>([]);
+  const [page, setPage] = useState(1);
   const [commentDrafts, setCommentDrafts] = useState<Record<string, string>>({});
 
-  const loadRows = useCallback(
-    async (nextStatus = statusFilter, nextType = typeFilter, nextSearch = search) => {
-      setListLoading(true);
-      setListError('');
-
-      try {
-        const params = new URLSearchParams();
-        params.set('status', nextStatus);
-        params.set('type', nextType);
-        params.set('limit', '250');
-        if (nextSearch.trim()) params.set('q', nextSearch.trim());
-
-        const response = await fetch(`${LIST_API_URL}?${params.toString()}`, {
-          headers: getAdminHeaders({ Accept: 'application/json' }),
-        });
-        const payload = await response.json().catch(() => ({}));
-
-        if (response.status === 401) {
-          clearAdminAuth();
-          router.replace('/admin');
-          throw new Error('Oturum süresi doldu. Lütfen tekrar giriş yapın.');
-        }
-
-        if (!response.ok) throw new Error(payload.error || 'Kayıtlar yüklenemedi.');
-
-        const items = Array.isArray(payload.items) ? payload.items : [];
-        setRows(items);
-        setStats({
-          total: Number(payload?.stats?.total || 0),
-          pending: Number(payload?.stats?.pending || 0),
-          approved: Number(payload?.stats?.approved || 0),
-          rejected: Number(payload?.stats?.rejected || 0),
-        });
-
-        setCommentDrafts((prev) => {
-          const next = { ...prev };
-          for (const row of items) {
-            if (!(row.id in next)) next[row.id] = row.admin_comment || '';
-          }
-          return next;
-        });
-      } catch (error) {
-        setListError((error as Error).message || 'Beklenmeyen bir hata oluştu.');
-      } finally {
-        setListLoading(false);
-      }
-    },
-    [router, search, statusFilter, typeFilter]
-  );
+  const { data, loading, loaded, error, reload } = useAdminResource<SubmissionData>({
+    url: LIST_API_URL,
+    query: { status: statusFilter, type: typeFilter, q: search, page, limit: PAGE_SIZE },
+    initialData: EMPTY_DATA,
+    select: selectData,
+    errorLogLabel: 'provider-submissions-admin-list',
+  });
 
   useEffect(() => {
-    if (!authed) return;
-    void loadRows();
-  }, [authed, loadRows]);
+    setCommentDrafts((prev) => {
+      const next = { ...prev };
+      for (const row of data.items) if (!(row.id in next)) next[row.id] = row.admin_comment || '';
+      return next;
+    });
+  }, [data.items]);
 
-  const countLabel = useMemo(() => `${rows.length} kayıt`, [rows.length]);
+  function changeStatus(next: SubmissionStatus) {
+    setStatusFilter(next);
+    setPage(1);
+    onStatusChange?.(next);
+  }
 
-  async function runAction(id: string, action: SubmissionAction) {
-    setBusyIds((prev) => [...prev, id]);
-    setActionError('');
-
-    try {
-      const response = await fetch(ACTION_API_URL, {
-        method: 'POST',
-        headers: getAdminHeaders({
-          Accept: 'application/json',
-          'Content-Type': 'application/json',
-        }),
-        body: JSON.stringify({
-          id,
-          action,
-          adminComment: commentDrafts[id] || '',
-        }),
+  async function runAction(row: SubmissionRow, action: SubmissionAction, { skipConfirm = false } = {}) {
+    if (!skipConfirm && action === 'reject') {
+      const ok = await confirm({
+        title: 'Öneri reddedilsin mi?',
+        message: `"${row.display_name}" önerisi reddedilir ve rehbere eklenmez. Admin notu kayda geçer.`,
+        confirmLabel: 'Reddet',
+        tone: 'danger',
       });
-
-      const payload = await response.json().catch(() => ({}));
-
-      if (response.status === 401) {
-        clearAdminAuth();
-        router.replace('/admin');
-        throw new Error('Oturum süresi doldu. Lütfen tekrar giriş yapın.');
-      }
-
-      if (!response.ok) throw new Error(payload.error || 'İşlem başarısız.');
-
-      await loadRows();
-    } catch (error) {
-      setActionError((error as Error).message || 'İşlem başarısız.');
-    } finally {
-      setBusyIds((prev) => prev.filter((entry) => entry !== id));
+      if (!ok) return;
     }
+    if (!skipConfirm && action === 'delete') {
+      const ok = await confirm({
+        title: 'Öneri silinsin mi?',
+        message: `"${row.display_name}" önerisi kalıcı olarak silinir. Rehbere eklenmiş kayıt etkilenmez. Bu işlem geri alınamaz.`,
+        confirmLabel: 'Sil',
+        tone: 'danger',
+      });
+      if (!ok) return;
+    }
+
+    const messages: Record<SubmissionAction, string> = {
+      approve: `"${row.display_name}" onaylandı ve rehbere eklendi.`,
+      reject: `"${row.display_name}" reddedildi.`,
+      pending: `"${row.display_name}" beklemeye alındı.`,
+      delete: 'Öneri silindi.',
+    };
+
+    const result = await mutation.run(
+      row.id,
+      () => adminFetch(ACTION_API_URL, { method: 'POST', body: { id: row.id, action, adminComment: commentDrafts[row.id] || '' } }),
+      {
+        success: messages[action],
+        successToast:
+          action === 'reject'
+            ? { actionLabel: 'Geri al', onAction: () => runAction(row, 'pending', { skipConfirm: true }) }
+            : undefined,
+      },
+    );
+    if (result === undefined) return;
+    await reload();
+    void refreshSummary();
   }
 
-  if (!authed) {
-    return (
-      <div className="min-h-screen bg-page text-ink">
-        <div className="container flex min-h-screen items-center justify-center py-12 text-sm text-muted">
-          Admin oturumu doğrulanıyor...
-        </div>
-      </div>
-    );
-  }
+  const filtersActive = statusFilter !== 'pending' || typeFilter !== 'all' || Boolean(search.trim());
 
   return (
-    <div className="min-h-screen bg-page text-ink">
-      <AdminPageHeader
-        eyebrow="Hizmet Rehberi Admin"
-        title="Hizmet önerilerini yayın akışına dönüştür."
-        description="Yeni gelen önerileri hızlıca incele, not bırak, tek tıkla rehbere ekle veya reddet."
-        actions={
-          <>
-            <Button href="/admin" variant="outline" size="sm">
-              Admin ana ekrana dön
-            </Button>
-            <Button
-              type="button"
-              variant="danger"
-              size="sm"
-              onClick={() => {
-                clearAdminAuth();
-                router.replace('/admin');
-              }}
-            >
-              Çıkış Yap
-            </Button>
-          </>
-        }
-      />
+    <div className="space-y-6">
+      <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+        <AdminStatCard label="Toplam öneri" value={data.stats.total} tone="blue" />
+        <AdminStatCard label="Bekleyen" value={data.stats.pending} tone="yellow" />
+        <AdminStatCard label="Onaylanan" value={data.stats.approved} tone="green" />
+        <AdminStatCard label="Reddedilen" value={data.stats.rejected} tone="red" />
+      </div>
 
-      <section className="container py-10">
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <StatCard label="Toplam öneri" value={stats.total} tone="blue" />
-          <StatCard label="Bekleyen" value={stats.pending} tone="yellow" />
-          <StatCard label="Onaylanan" value={stats.approved} tone="green" />
-          <StatCard label="Reddedilen" value={stats.rejected} tone="red" />
+      <AdminFilterBar title="Öneri kuyruğu">
+        <div className="min-w-[220px] flex-1">
+          <label htmlFor="provider-search" className="mb-2 block text-sm font-semibold text-ink">
+            Ara
+          </label>
+          <input
+            id="provider-search"
+            type="search"
+            value={search}
+            onChange={(event) => {
+              setSearch(event.target.value);
+              setPage(1);
+            }}
+            placeholder="İsim, şehir veya not"
+            className={ADMIN_CONTROL_CLASS}
+          />
         </div>
+        <div className="w-full sm:w-48">
+          <label htmlFor="provider-status" className="mb-2 block text-sm font-semibold text-ink">
+            Durum
+          </label>
+          <select
+            id="provider-status"
+            value={statusFilter}
+            onChange={(event) => changeStatus(normalizeStatus(event.target.value))}
+            className={ADMIN_CONTROL_CLASS}
+          >
+            <option value="pending">Bekleyen</option>
+            <option value="approved">Onaylanan</option>
+            <option value="rejected">Reddedilen</option>
+            <option value="all">Tüm durumlar</option>
+          </select>
+        </div>
+        <div className="w-full sm:w-56">
+          <label htmlFor="provider-type" className="mb-2 block text-sm font-semibold text-ink">
+            Tür
+          </label>
+          <select
+            id="provider-type"
+            value={typeFilter}
+            onChange={(event) => {
+              setTypeFilter(event.target.value);
+              setPage(1);
+            }}
+            className={ADMIN_CONTROL_CLASS}
+          >
+            {TYPE_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </div>
+      </AdminFilterBar>
 
-        <div className="mt-8 rounded-card border border-line bg-white p-6">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div>
-              <div className="text-sm font-semibold uppercase tracking-[0.18em] text-muted">
-                Filtreler
-              </div>
-              <h2 className="mt-2 text-2xl font-bold text-ink">Öneri kuyruğu</h2>
-            </div>
-            <div className="text-sm text-muted">{countLabel}</div>
-          </div>
-
-          <div className="mt-6 grid gap-3 rounded-card bg-band p-4 lg:grid-cols-[1fr_220px_220px_auto]">
-            <input
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="İsim, şehir veya notta ara..."
-              className={ADMIN_CONTROL_CLASS}
-            />
-
-            <select
-              value={statusFilter}
-              onChange={(event) => setStatusFilter(event.target.value as SubmissionStatus)}
-              className={ADMIN_CONTROL_CLASS}
-            >
-              <option value="all">Tüm durumlar</option>
-              <option value="pending">Bekleyen</option>
-              <option value="approved">Onaylanan</option>
-              <option value="rejected">Reddedilen</option>
-            </select>
-
-            <select
-              value={typeFilter}
-              onChange={(event) => setTypeFilter(event.target.value)}
-              className={ADMIN_CONTROL_CLASS}
-            >
-              {TYPE_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-
-            <Button type="button" onClick={() => void loadRows(statusFilter, typeFilter, search)}>
-              Filtrele
+      {error ? (
+        <AdminNotice
+          title="Öneriler yüklenemedi"
+          action={
+            <Button type="button" size="sm" variant="outline" onClick={() => void reload()}>
+              Tekrar dene
             </Button>
-          </div>
+          }
+        >
+          {error}
+        </AdminNotice>
+      ) : null}
 
-          {listError ? <ErrorBox>{listError}</ErrorBox> : null}
-          {actionError ? <ErrorBox>{actionError}</ErrorBox> : null}
-
-          <div className="mt-6 space-y-4">
-            {listLoading ? (
-              <div className="rounded-card border border-line bg-band px-5 py-8 text-center text-sm text-muted">
-                Öneriler yükleniyor...
-              </div>
-            ) : rows.length === 0 ? (
-              <AdminEmptyState title="Bu filtre için kayıt bulunamadı." />
-            ) : (
-              rows.map((row) => {
-                const isBusy = busyIds.includes(row.id);
-
-                return (
-                  <article key={row.id} className="rounded-card border border-line bg-white p-5">
-                    <div className="flex flex-wrap items-start justify-between gap-4">
-                      <div className="max-w-3xl">
-                        <div className="flex flex-wrap items-center gap-3 text-xs uppercase tracking-[0.16em] text-muted">
-                          <span>{getTypeLabel(row.type)}</span>
-                          <StatusBadge status={row.status} />
-                          <span>{formatDate(row.created_at)}</span>
-                        </div>
-                        <h3 className="mt-3 text-2xl font-bold text-ink">{row.display_name}</h3>
-                        <p className="mt-2 text-sm text-muted">
-                          {row.city}
-                          {row.address ? ` • ${row.address}` : ''}
-                        </p>
+      {!loaded ? (
+        <p className="text-sm text-muted" role="status">
+          Öneriler yükleniyor...
+        </p>
+      ) : data.items.length === 0 ? (
+        <AdminEmptyState
+          title={filtersActive ? 'Bu filtre için öneri yok' : 'Bekleyen öneri yok'}
+          description={filtersActive ? 'Filtreleri değiştir veya temizle.' : 'Yeni öneriler geldiğinde burada listelenir.'}
+          action={
+            filtersActive ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setSearch('');
+                  setTypeFilter('all');
+                  changeStatus('pending');
+                }}
+              >
+                Filtreleri temizle
+              </Button>
+            ) : undefined
+          }
+        />
+      ) : (
+        <ul className={cn('divide-y divide-line rounded-card border border-line bg-white', loading && 'opacity-70')}>
+          {data.items.map((row) => {
+            const isBusy = mutation.isBusy(row.id);
+            return (
+              <li key={row.id} className="p-5 sm:p-6">
+                <article aria-labelledby={`provider-${row.id}-title`}>
+                  <div className="flex flex-wrap items-start justify-between gap-4">
+                    <div className="max-w-3xl">
+                      <div className="flex flex-wrap items-center gap-3 text-xs text-muted">
+                        <span className="font-semibold uppercase tracking-[0.12em]">{getTypeLabel(row.type)}</span>
+                        <AdminStatusBadge status={row.status} label={STATUS_LABELS[row.status] ?? row.status} />
+                        <span>{formatDateTime(row.created_at)}</span>
                       </div>
-
-                      {row.approved_provider_id ? (
-                        <Chip tone="green" className="uppercase tracking-[0.16em]">
-                          Rehbere eklendi
-                        </Chip>
-                      ) : null}
+                      <h3 id={`provider-${row.id}-title`} className="mt-3 text-xl font-bold text-ink">
+                        {row.display_name}
+                      </h3>
+                      <p className="mt-1 text-sm text-muted">
+                        {row.city}
+                        {row.address ? `, ${row.address}` : ''}
+                      </p>
                     </div>
+                    {row.approved_provider_id ? <Chip tone="green">Rehbere eklendi</Chip> : null}
+                  </div>
 
-                    <div className="mt-5 grid gap-3 md:grid-cols-2">
-                      <InfoChip label="Telefon" value={row.phone} />
-                      <InfoChip label="Website" value={row.website} href={row.website} />
-                      <InfoChip label="Google Maps" value={row.google_maps_url} href={row.google_maps_url} />
-                      <InfoChip label="Etiketler" value={row.tag_labels} />
-                    </div>
+                  <dl className="mt-4 grid gap-x-6 gap-y-3 text-sm md:grid-cols-2">
+                    <InfoItem label="Telefon" value={row.phone} />
+                    <InfoItem label="Web sitesi" value={row.website} href={row.website} />
+                    <InfoItem label="Google Maps" value={row.google_maps_url} href={row.google_maps_url} />
+                    <InfoItem label="Etiketler" value={row.tag_labels} />
+                  </dl>
 
-                    {row.note ? (
-                      <div className="mt-4 rounded-btn border border-line bg-band p-4 text-sm leading-7 text-muted">
-                        {row.note}
-                      </div>
-                    ) : null}
+                  {row.note ? (
+                    <p className="mt-4 rounded-btn border border-line bg-band p-4 text-sm leading-7 text-ink">
+                      <span className="font-semibold">Gönderen notu: </span>
+                      {row.note}
+                    </p>
+                  ) : null}
 
-                    <div className="mt-4">
-                      <label
-                        htmlFor={`admin-note-${row.id}`}
-                        className="mb-2 block text-xs font-semibold uppercase tracking-[0.16em] text-muted"
-                      >
-                        Admin notu
-                      </label>
-                      <textarea
-                        id={`admin-note-${row.id}`}
-                        value={commentDrafts[row.id] || ''}
-                        onChange={(event) =>
-                          setCommentDrafts((prev) => ({
-                            ...prev,
-                            [row.id]: event.target.value,
-                          }))
-                        }
-                        className={cn(ADMIN_CONTROL_CLASS, 'min-h-24 py-3 text-sm')}
-                        placeholder="İç not, düzeltme talebi veya karar sebebi..."
-                      />
-                    </div>
+                  <div className="mt-4">
+                    <label htmlFor={`admin-note-${row.id}`} className="mb-2 block text-sm font-semibold text-ink">
+                      Admin notu
+                    </label>
+                    <textarea
+                      id={`admin-note-${row.id}`}
+                      value={commentDrafts[row.id] || ''}
+                      onChange={(event) => setCommentDrafts((prev) => ({ ...prev, [row.id]: event.target.value }))}
+                      className={cn(ADMIN_CONTROL_CLASS, 'min-h-20 py-3 text-sm')}
+                      placeholder="İç not, düzeltme talebi veya karar sebebi"
+                    />
+                  </div>
 
-                    <div className="mt-5 flex flex-wrap gap-3">
-                      <Button
-                        type="button"
-                        variant="success"
-                        size="sm"
-                        disabled={isBusy}
-                        onClick={() => void runAction(row.id, 'approve')}
-                      >
+                  <div className="mt-5 flex flex-wrap gap-3">
+                    {row.status !== 'approved' ? (
+                      <Button type="button" variant="success" disabled={isBusy} onClick={() => void runAction(row, 'approve')}>
                         {isBusy ? 'İşleniyor...' : 'Onayla ve rehbere ekle'}
                       </Button>
-
-                      <Button
-                        type="button"
-                        variant="danger"
-                        size="sm"
-                        disabled={isBusy}
-                        onClick={() => void runAction(row.id, 'reject')}
-                      >
+                    ) : null}
+                    {row.status !== 'rejected' ? (
+                      <Button type="button" variant="outline" disabled={isBusy} onClick={() => void runAction(row, 'reject')}>
                         Reddet
                       </Button>
-
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={isBusy}
-                        onClick={() => void runAction(row.id, 'pending')}
-                      >
+                    ) : null}
+                    {row.status !== 'pending' ? (
+                      <Button type="button" variant="outline" disabled={isBusy} onClick={() => void runAction(row, 'pending')}>
                         Beklemeye al
                       </Button>
-
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={isBusy}
-                        onClick={() => {
-                          if (!window.confirm('Bu öneriyi kalıcı olarak silmek istediğinize emin misiniz?')) {
-                            return;
-                          }
-                          void runAction(row.id, 'delete');
-                        }}
-                      >
-                        Sil
-                      </Button>
-                    </div>
-                  </article>
-                );
-              })
-            )}
-          </div>
-        </div>
-      </section>
-    </div>
-  );
-}
-
-function ErrorBox({ children }: { children: React.ReactNode }) {
-  return (
-    <div
-      role="alert"
-      className={cn(
-        'mt-4 rounded-btn border px-4 py-3 text-sm',
-        TONE_STYLES.red.tint,
-        TONE_STYLES.red.border,
-        TONE_STYLES.red.text,
+                    ) : null}
+                    <Button type="button" variant="danger" disabled={isBusy} onClick={() => void runAction(row, 'delete')}>
+                      Sil
+                    </Button>
+                  </div>
+                </article>
+              </li>
+            );
+          })}
+        </ul>
       )}
-    >
-      {children}
+
+      <AdminPagination
+        page={page}
+        limit={PAGE_SIZE}
+        total={data.total}
+        shown={data.items.length}
+        onPageChange={setPage}
+        noun="öneri"
+        disabled={loading}
+      />
     </div>
   );
 }
 
-function StatCard({
-  label,
-  value,
-  tone,
-}: {
-  label: string;
-  value: number;
-  tone: SiteTone;
-}) {
-  return (
-    <div className="rounded-card border border-line bg-white p-5">
-      <div className="text-sm text-muted">{label}</div>
-      <div className={cn('mt-2 text-3xl font-extrabold', TONE_STYLES[tone].text)}>{value}</div>
-    </div>
-  );
-}
-
-function StatusBadge({ status }: { status: Exclude<SubmissionStatus, 'all'> }) {
-  const label =
-    status === 'approved' ? 'Onaylandı' : status === 'rejected' ? 'Reddedildi' : 'Bekliyor';
-
-  return <AdminStatusBadge status={status} label={label} />;
-}
-
-function InfoChip({
-  label,
-  value,
-  href,
-}: {
-  label: string;
-  value: string | null;
-  href?: string | null;
-}) {
+function InfoItem({ label, value, href }: { label: string; value: string | null; href?: string | null }) {
   if (!value) return null;
-
-  const content = href ? (
-    <a
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="text-brand-700 underline-offset-4 hover:underline"
-    >
-      {value}
-    </a>
-  ) : (
-    value
-  );
-
+  const safeHref = href && /^https?:\/\//i.test(href) ? href : null;
   return (
-    <div className="rounded-btn border border-line bg-band px-4 py-3 text-sm text-ink">
-      <div className="mb-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">{label}</div>
-      <div className="break-all">{content}</div>
+    <div className="min-w-0">
+      <dt className="text-xs font-semibold text-muted">{label}</dt>
+      <dd className="mt-0.5 break-all text-ink">
+        {safeHref ? (
+          <a href={safeHref} target="_blank" rel="noopener noreferrer" className="text-brand-700 underline-offset-4 hover:underline">
+            {value}
+          </a>
+        ) : (
+          value
+        )}
+      </dd>
     </div>
   );
 }
