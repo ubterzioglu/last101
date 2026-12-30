@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseServiceClient, isCornerAuthorAuthorized } from '@/lib/admin/cornerAuthorAuth';
 import { authFailureResponse } from '@/lib/admin/withAuth';
+import { adminErrorResponse, serviceNotConfiguredResponse } from '@/lib/admin/errors';
 
 export async function GET(request: NextRequest) {
   const slug = request.nextUrl.searchParams.get('slug');
@@ -8,7 +9,7 @@ export async function GET(request: NextRequest) {
   if (!auth.ok) return authFailureResponse(auth);
 
   const supabase = await getSupabaseServiceClient();
-  if (!supabase) return NextResponse.json({ error: 'Service not configured' }, { status: 503 });
+  if (!supabase) return serviceNotConfiguredResponse();
 
   try {
     const [{ data: author, error: authorError }, { data: posts, error: postsError }] = await Promise.all([
@@ -28,12 +29,6 @@ export async function GET(request: NextRequest) {
     if (postsError) throw postsError;
     return NextResponse.json({ ok: true, author, posts: Array.isArray(posts) ? posts : [] });
   } catch (error) {
-    console.error('corner-author-panel failed:', error);
-    const e = error as Error;
-    return NextResponse.json({ error: e.message || 'Internal server error' }, { status: 500 });
+    return adminErrorResponse(error, 'corner-author-panel');
   }
-}
-
-export async function OPTIONS() {
-  return new NextResponse(null, { status: 204 });
 }

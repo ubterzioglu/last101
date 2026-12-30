@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { withAdmin } from '@/lib/admin/withAuth';
+import { adminErrorResponse, serviceNotConfiguredResponse } from '@/lib/admin/errors';
 import { tryCreateServiceClient } from '@/lib/supabase/admin';
 
 const CATEGORY_TABLE: Record<string, string> = {
@@ -56,7 +57,7 @@ export const POST = withAdmin(async (request) => {
 
   const supabase = tryCreateServiceClient();
   if (!supabase) {
-    return NextResponse.json({ error: 'Service not configured' }, { status: 503 });
+    return serviceNotConfiguredResponse();
   }
 
   const participantTable = CATEGORY_TABLE[category];
@@ -98,9 +99,7 @@ export const POST = withAdmin(async (request) => {
     if (error) throw error;
     return NextResponse.json({ ok: true, data });
   } catch (error) {
-    console.error('participant-admin-action failed:', error);
-    const e = error as Error;
-    return NextResponse.json({ error: e.message || 'Internal server error' }, { status: 500 });
+    return adminErrorResponse(error, 'participant-admin-action');
   }
 });
 

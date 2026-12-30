@@ -6,12 +6,20 @@ import {
   normalizeAuthorSlug,
 } from '@/lib/admin/cornerAuthorAuth';
 import { createPasswordHash } from '@/lib/admin/cornerPasswords';
+import { adminErrorResponse, serviceNotConfiguredResponse } from '@/lib/admin/errors';
 import { revalidateBlogPaths } from '@/lib/admin/cornerRevalidate';
 import { isSystemAuthorSlug } from '@/lib/authors';
 import { CORNER_SHORT_BIO_MAX_LENGTH } from '@/constants/corner';
 
 const ALLOWED_ACTIONS = new Set(['create_author', 'update_author', 'set_author_active', 'reset_author_password', 'delete_author', 'set_post_status', 'delete_post']);
 const ALLOWED_STATUSES = new Set(['draft', 'published']);
+
+/** Columns returned to the admin client; never password_hash / password_salt / hash_iterations. */
+const AUTHOR_SAFE_COLUMNS =
+  'id, display_name, slug, short_bio, bio_content, avatar_image_url, display_order, is_active, created_at, updated_at';
+const POST_SAFE_COLUMNS =
+  'id, author_id, title, summary, cover_image_url, reading_minutes, status, published_at, created_at, updated_at';
+const MIN_AUTHOR_PASSWORD_LENGTH = 10;
 
 const SYSTEM_AUTHOR_DELETE_ERROR = 'Sistem yazarı silinemez.';
 const SYSTEM_AUTHOR_DEACTIVATE_ERROR = 'Sistem yazarı pasife alınamaz.';
@@ -57,15 +65,15 @@ export const POST = withCornerAdmin(async (request) => {
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
+    return NextResponse.json({ error: 'Geçersiz istek gövdesi.' }, { status: 400 });
   }
 
   const action = normalizeAction(body.action);
   const id = String(body.id || '').trim();
-  if (!action) return NextResponse.json({ error: 'action is required' }, { status: 400 });
+  if (!action) return NextResponse.json({ error: 'Geçersiz işlem.' }, { status: 400 });
 
   const supabase = await getSupabaseServiceClient();
-  if (!supabase) return NextResponse.json({ error: 'Service not configured' }, { status: 503 });
+  if (!supabase) return serviceNotConfiguredResponse();
 
   try {
     if (action === 'create_author') {
@@ -80,7 +88,9 @@ export const POST = withCornerAdmin(async (request) => {
       if (!displayName) return NextResponse.json({ error: 'Yazar adı gerekli.' }, { status: 400 });
       if (!slug || slug.length < 2) return NextResponse.json({ error: 'Geçerli bir slug gerekli.' }, { status: 400 });
       if (isReservedAuthorSlug(slug)) return NextResponse.json({ error: 'Bu slug sistem tarafından kullanılıyor.' }, { status: 400 });
-      if (password.length < 6) return NextResponse.json({ error: 'Yazar şifresi en az 6 karakter olmalı.' }, { status: 400 });
+      if (password.length < MIN_AUTHOR_PASSWORD_LENGTH) {
+        return NextResponse.json({ error: `Yazar şifresi en az ${MIN_AUTHOR_PASSWORD_LENGTH} karakter olmalı.` }, { status: 400 });
+      }
 
       const { salt, hash, iterations } = createPasswordHash(password);
       const { data: author, error: authorError } = await supabase
@@ -100,7 +110,7 @@ export const POST = withCornerAdmin(async (request) => {
             updated_at: new Date().toISOString(),
           },
         ])
-        .select('*')
+        .select(AUTHOR_SAFE_COLUMNS)
         .maybeSingle();
 
       if (authorError) throw authorError;
@@ -108,7 +118,7 @@ export const POST = withCornerAdmin(async (request) => {
       return NextResponse.json({ ok: true, action, author }, { status: 201 });
     }
 
-    if (!id) return NextResponse.json({ error: 'id is required' }, { status: 400 });
+    if (!id) return NextResponse.json({ error: 'Kayıt kimliği eksik.' }, { status: 400 });
 
     if (action === 'update_author') {
       const displayName = normalizeText(body.displayName, 120);
@@ -148,7 +158,7 @@ export const POST = withCornerAdmin(async (request) => {
           updated_at: new Date().toISOString(),
         })
         .eq('id', id)
-        .select('*')
+        .select(AUTHOR_SAFE_COLUMNS)
         .maybeSingle();
 
       if (error) throw error;
@@ -172,16 +182,19 @@ export const POST = withCornerAdmin(async (request) => {
         .from('corner_authors')
         .update({ is_active: isActive, updated_at: new Date().toISOString() })
         .eq('id', id)
-        .select('*')
+        .select(AUTHOR_SAFE_COLUMNS)
         .maybeSingle();
       if (error) throw error;
+      if (!data) return NextResponse.json({ error: 'Yazar bulunamadı.' }, { status: 404 });
       revalidateBlogPaths([existing?.slug]);
       return NextResponse.json({ ok: true, action, data });
     }
 
     if (action === 'reset_author_password') {
       const password = String(body.password || '').trim();
-      if (password.length < 6) return NextResponse.json({ error: 'Yeni şifre en az 6 karakter olmalı.' }, { status: 400 });
+      if (password.length < MIN_AUTHOR_PASSWORD_LENGTH) {
+        return NextResponse.json({ error: `Yeni şifre en az ${MIN_AUTHOR_PASSWORD_LENGTH} karakter olmalı.` }, { status: 400 });
+      }
       const { salt, hash, iterations } = createPasswordHash(password);
       const { data, error } = await supabase
         .from('corner_authors')
@@ -190,6 +203,7 @@ export const POST = withCornerAdmin(async (request) => {
         .select('id, slug, display_name')
         .maybeSingle();
       if (error) throw error;
+      if (!data) return NextResponse.json({ error: 'Yazar bulunamadı.' }, { status: 404 });
       return NextResponse.json({ ok: true, action, data });
     }
 
@@ -211,7 +225,7 @@ export const POST = withCornerAdmin(async (request) => {
 
     if (action === 'set_post_status') {
       const status = normalizeStatus(body.status);
-      if (!status) return NextResponse.json({ error: 'status is invalid' }, { status: 400 });
+      if (!status) return NextResponse.json({ error: 'Geçersiz durum.' }, { status: 400 });
       const { data: existing, error: existingError } = await supabase
         .from('corner_posts')
         .select('id, status, published_at')
@@ -224,7 +238,7 @@ export const POST = withCornerAdmin(async (request) => {
         .from('corner_posts')
         .update({ status, published_at: publishedAt, updated_at: new Date().toISOString() })
         .eq('id', id)
-        .select('*')
+        .select(POST_SAFE_COLUMNS)
         .maybeSingle();
       if (error) throw error;
       revalidateBlogPaths();
@@ -238,15 +252,11 @@ export const POST = withCornerAdmin(async (request) => {
       return NextResponse.json({ ok: true, action, id });
     }
 
-    return NextResponse.json({ error: 'Unsupported action' }, { status: 400 });
+    return NextResponse.json({ error: 'Geçersiz işlem.' }, { status: 400 });
   } catch (error) {
-    console.error('corner-admin-action failed:', error);
-    const e = error as Error;
-    const duplicate = String((error as { code?: unknown } | null)?.code || '') === '23505';
-    return NextResponse.json({ error: duplicate ? 'Bu slug zaten kullanılıyor.' : e.message || 'Internal server error' }, { status: duplicate ? 409 : 500 });
+    if (String((error as { code?: unknown } | null)?.code || '') === '23505') {
+      return NextResponse.json({ error: 'Bu slug zaten kullanılıyor.' }, { status: 409 });
+    }
+    return adminErrorResponse(error, 'corner-admin-action');
   }
 });
-
-export async function OPTIONS() {
-  return new NextResponse(null, { status: 204 });
-}

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { withAdmin } from '@/lib/admin/withAuth';
+import { adminErrorResponse } from '@/lib/admin/errors';
 import {
   getServiceFinderClient,
   SERVICE_FINDER_CANDIDATE_SELECT,
@@ -36,7 +37,7 @@ export const GET = withAdmin<RouteContext>(async (request, context) => {
     ]);
 
     if (job.error) throw job.error;
-    if (!job.data) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    if (!job.data) return NextResponse.json({ error: 'İş bulunamadı.' }, { status: 404 });
 
     return NextResponse.json({
       job: job.data,
@@ -45,7 +46,7 @@ export const GET = withAdmin<RouteContext>(async (request, context) => {
       sources: sources.data || [],
     });
   } catch (error) {
-    return NextResponse.json({ error: (error as Error).message || 'Internal server error' }, { status: 500 });
+    return adminErrorResponse(error, 'admin/service-finder/jobs/[id]');
   }
 });
 
@@ -58,6 +59,6 @@ export const DELETE = withAdmin<RouteContext>(async (request, context) => {
     if (error) throw error;
     return NextResponse.json({ ok: true });
   } catch (error) {
-    return NextResponse.json({ error: (error as Error).message || 'Internal server error' }, { status: 500 });
+    return adminErrorResponse(error, 'admin/service-finder/jobs/[id]');
   }
 });

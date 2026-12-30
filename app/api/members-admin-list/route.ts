@@ -1,15 +1,11 @@
 import { NextResponse } from 'next/server';
-import { withAdmin } from '@/lib/admin/withAuth';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { withAdmin } from '@/lib/admin/withAuth';
+import { adminErrorResponse, serviceNotConfiguredResponse } from '@/lib/admin/errors';
+import { buildIlikeOrFilter } from '@/lib/news/search';
 import { tryCreateServiceClient } from '@/lib/supabase/admin';
 
 export const dynamic = 'force-dynamic';
-
-function normalizeLimit(value: unknown, fallback: number, max: number): number {
-  const parsed = Number.parseInt(String(value || ''), 10);
-  if (!Number.isFinite(parsed) || parsed < 1) return fallback;
-  return Math.min(parsed, max);
-}
 
 interface AuthUserRow {
   id: string;
@@ -21,15 +17,19 @@ interface AuthUserRow {
   has_devuser_profile: boolean;
 }
 
-interface DevUserRow {
-  id: string;
-  user_id: string | null;
-  login_email: string | null;
-  ad_soyad: string | null;
-  sehir: string | null;
-  rol: string | null;
-  approval_status: string;
-  created_at: string | null;
+const DEVUSER_COLUMNS = 'id, user_id, login_email, ad_soyad, sehir, rol, approval_status, created_at';
+const DEVUSER_STATUSES = new Set(['pending', 'approved', 'rejected']);
+const AUTH_FILTERS = new Set(['confirmed', 'unconfirmed', 'without_profile']);
+const AUTH_USER_CACHE_MS = 60 * 1000;
+const MAX_AUTH_USERS = 10000;
+const CSV_MAX_ROWS = 10000;
+
+let authUserCache: { at: number; users: Record<string, unknown>[] } | null = null;
+
+function clampInt(value: string | null, fallback: number, min: number, max: number): number {
+  const parsed = Number.parseInt(String(value || ''), 10);
+  if (!Number.isFinite(parsed)) return fallback;
+  return Math.min(Math.max(parsed, min), max);
 }
 
 function deriveProvider(user: Record<string, unknown>): string | null {
@@ -38,98 +38,171 @@ function deriveProvider(user: Record<string, unknown>): string | null {
     const providers = identities
       .map((identity) => (identity as Record<string, unknown>)?.provider)
       .filter((p): p is string => typeof p === 'string');
-    if (providers.length > 0) return providers.join(', ');
+    if (providers.length > 0) return [...new Set(providers)].join(', ');
   }
-  const appMeta = user?.app_metadata as Record<string, unknown> | undefined;
-  const provider = appMeta?.provider;
+  const provider = (user?.app_metadata as Record<string, unknown> | undefined)?.provider;
   return typeof provider === 'string' ? provider : null;
 }
 
-async function fetchAllAuthUsers(supabase: SupabaseClient, maxUsers: number): Promise<Record<string, unknown>[]> {
-  const collected: Record<string, unknown>[] = [];
-  const perPage = 200;
-  let page = 1;
+/** Every auth user (up to 10k), cached for a minute; GoTrue's admin API has no search. */
+async function fetchAllAuthUsers(supabase: SupabaseClient, fresh: boolean): Promise<Record<string, unknown>[]> {
+  if (!fresh && authUserCache && Date.now() - authUserCache.at < AUTH_USER_CACHE_MS) return authUserCache.users;
 
-  while (collected.length < maxUsers) {
+  const collected: Record<string, unknown>[] = [];
+  const perPage = 1000;
+  for (let page = 1; collected.length < MAX_AUTH_USERS; page += 1) {
     const { data, error } = await supabase.auth.admin.listUsers({ page, perPage });
     if (error) throw error;
     const users = (data?.users ?? []) as unknown as Record<string, unknown>[];
     collected.push(...users);
     if (users.length < perPage) break;
-    page += 1;
-    if (page > 50) break; // hard cap (10k users) güvenlik amaçlı
   }
-
-  return collected.slice(0, maxUsers);
+  authUserCache = { at: Date.now(), users: collected };
+  return collected;
 }
 
-export const GET = withAdmin(async (request, _context, auth) => {
-  const supabase = tryCreateServiceClient();
-  if (!supabase) {
-    return NextResponse.json({ error: 'Service not configured' }, { status: 503 });
+async function fetchDevuserUserIds(supabase: SupabaseClient): Promise<Set<string>> {
+  const ids = new Set<string>();
+  const pageSize = 1000;
+  for (let from = 0; from < 20000; from += pageSize) {
+    const { data, error } = await supabase
+      .from('devuser')
+      .select('user_id')
+      .not('user_id', 'is', null)
+      .range(from, from + pageSize - 1);
+    if (error) throw error;
+    for (const row of data || []) if (row.user_id) ids.add(String(row.user_id));
+    if (!data || data.length < pageSize) break;
   }
+  return ids;
+}
 
-  const limit = normalizeLimit(request.nextUrl.searchParams.get('limit'), 500, 5000);
+function toAuthRow(user: Record<string, unknown>, profileIds: Set<string>): AuthUserRow {
+  const id = String(user.id ?? '');
+  return {
+    id,
+    email: typeof user.email === 'string' ? user.email : null,
+    created_at: typeof user.created_at === 'string' ? user.created_at : null,
+    last_sign_in_at: typeof user.last_sign_in_at === 'string' ? user.last_sign_in_at : null,
+    email_confirmed_at: typeof user.email_confirmed_at === 'string' ? user.email_confirmed_at : null,
+    provider: deriveProvider(user),
+    has_devuser_profile: profileIds.has(id),
+  };
+}
+
+function csvCell(value: unknown): string {
+  const text = value === null || value === undefined ? '' : String(value);
+  // Neutralise spreadsheet formulas and quote every cell.
+  const safe = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
+  return `"${safe.replace(/"/g, '""')}"`;
+}
+
+function csvResponse(filename: string, header: string[], rows: unknown[][]): NextResponse {
+  const lines = [header, ...rows].map((row) => row.map(csvCell).join(';'));
+  return new NextResponse(`\uFEFF${lines.join('\r\n')}\r\n`, {
+    headers: {
+      'Content-Type': 'text/csv; charset=utf-8',
+      'Content-Disposition': `attachment; filename="${filename}"`,
+      'Cache-Control': 'no-store',
+    },
+  });
+}
+
+/**
+ * Members list with server-side search, filter, paging and CSV export.
+ * `tab=auth|devuser`, `q`, `status` (auth: confirmed|unconfirmed|without_profile; devuser:
+ * pending|approved|rejected), `page`, `limit`, `format=csv`, `fresh=1` (skip the auth user cache).
+ */
+export const GET = withAdmin(async (request) => {
+  const supabase = tryCreateServiceClient();
+  if (!supabase) return serviceNotConfiguredResponse();
+
+  const params = request.nextUrl.searchParams;
+  const tab = params.get('tab') === 'devuser' ? 'devuser' : 'auth';
+  const search = String(params.get('q') || '').trim().slice(0, 120);
+  const status = String(params.get('status') || '').trim();
+  const csv = params.get('format') === 'csv';
+  const limit = csv ? CSV_MAX_ROWS : clampInt(params.get('limit'), 25, 1, 200);
+  const page = csv ? 1 : clampInt(params.get('page'), 1, 1, 100000);
+  const offset = (page - 1) * limit;
+  const stamp = new Date().toISOString().slice(0, 10);
 
   try {
-    // 1) devuser profillerini çek (en yeni önce)
-    const { data: devuserData, error: devuserError } = await supabase
+    const [authUsersRaw, profileIds, devuserTotal, devuserPending] = await Promise.all([
+      fetchAllAuthUsers(supabase, params.get('fresh') === '1'),
+      fetchDevuserUserIds(supabase),
+      supabase.from('devuser').select('id', { count: 'exact', head: true }),
+      supabase.from('devuser').select('id', { count: 'exact', head: true }).eq('approval_status', 'pending'),
+    ]);
+    if (devuserTotal.error) throw devuserTotal.error;
+
+    const allAuthRows = authUsersRaw.map((user) => toAuthRow(user, profileIds));
+    const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+    const stats = {
+      totalAuthUsers: allAuthRows.length,
+      totalDevusers: Number(devuserTotal.count || 0),
+      pendingDevusers: Number(devuserPending.count || 0),
+      withoutProfile: allAuthRows.filter((row) => !row.has_devuser_profile).length,
+      newThisWeek: allAuthRows.filter((row) => row.created_at && Date.parse(row.created_at) >= weekAgo).length,
+    };
+
+    if (tab === 'auth') {
+      const needle = search.toLocaleLowerCase('tr-TR');
+      const filtered = allAuthRows
+        .filter((row) => !needle || (row.email || '').toLocaleLowerCase('tr-TR').includes(needle) || row.id.includes(needle))
+        .filter((row) => {
+          if (!AUTH_FILTERS.has(status)) return true;
+          if (status === 'confirmed') return Boolean(row.email_confirmed_at);
+          if (status === 'unconfirmed') return !row.email_confirmed_at;
+          return !row.has_devuser_profile;
+        })
+        .sort((a, b) => (Date.parse(b.created_at || '') || 0) - (Date.parse(a.created_at || '') || 0));
+
+      if (csv) {
+        return csvResponse(
+          `uyeler-${stamp}.csv`,
+          ['E-posta', 'Kayıt', 'Son giriş', 'Sağlayıcı', 'E-posta doğrulandı', 'DevUser profili'],
+          filtered.map((row) => [
+            row.email,
+            row.created_at,
+            row.last_sign_in_at,
+            row.provider || 'email',
+            row.email_confirmed_at ? 'Evet' : 'Hayır',
+            row.has_devuser_profile ? 'Var' : 'Yok',
+          ]),
+        );
+      }
+
+      return NextResponse.json({
+        tab,
+        items: filtered.slice(offset, offset + limit),
+        total: filtered.length,
+        page,
+        limit,
+        stats,
+      });
+    }
+
+    let query = supabase
       .from('devuser')
-      .select('id, user_id, login_email, ad_soyad, sehir, rol, approval_status, created_at')
+      .select(DEVUSER_COLUMNS, { count: 'exact' })
       .order('created_at', { ascending: false })
-      .limit(limit);
+      .range(offset, offset + limit - 1);
+    if (DEVUSER_STATUSES.has(status)) query = query.eq('approval_status', status);
+    if (search) query = query.or(buildIlikeOrFilter(['ad_soyad', 'login_email', 'sehir', 'rol'], search));
+    const { data, error, count } = await query;
+    if (error) throw error;
 
-    if (devuserError) throw devuserError;
+    if (csv) {
+      return csvResponse(
+        `devuser-${stamp}.csv`,
+        ['Ad soyad', 'E-posta', 'Şehir', 'Rol', 'Kayıt', 'Onay durumu'],
+        (data || []).map((row) => [row.ad_soyad, row.login_email, row.sehir, row.rol, row.created_at, row.approval_status]),
+      );
+    }
 
-    const devusers = (Array.isArray(devuserData) ? devuserData : []) as DevUserRow[];
-    const devuserByUserId = new Set(
-      devusers.map((row) => row.user_id).filter((id): id is string => Boolean(id)),
-    );
-
-    // 2) Supabase auth.users listesini çek
-    const authUsersRaw = await fetchAllAuthUsers(supabase, limit);
-    const authUsers: AuthUserRow[] = authUsersRaw.map((user) => {
-      const id = String(user.id ?? '');
-      return {
-        id,
-        email: typeof user.email === 'string' ? user.email : null,
-        created_at: typeof user.created_at === 'string' ? user.created_at : null,
-        last_sign_in_at: typeof user.last_sign_in_at === 'string' ? user.last_sign_in_at : null,
-        email_confirmed_at:
-          typeof user.email_confirmed_at === 'string' ? user.email_confirmed_at : null,
-        provider: deriveProvider(user),
-        has_devuser_profile: devuserByUserId.has(id),
-      };
-    });
-
-    // En yeni önce sırala (created_at'e göre)
-    authUsers.sort((a, b) => {
-      const ta = a.created_at ? Date.parse(a.created_at) : 0;
-      const tb = b.created_at ? Date.parse(b.created_at) : 0;
-      return tb - ta;
-    });
-
-    const pendingDevusers = devusers.filter(
-      (row) => String(row.approval_status || 'pending').toLowerCase() === 'pending',
-    ).length;
-
-    return NextResponse.json({
-      authUsers,
-      devusers,
-      stats: {
-        totalAuthUsers: authUsers.length,
-        totalDevusers: devusers.length,
-        pendingDevusers,
-        withoutProfile: authUsers.filter((u) => !u.has_devuser_profile).length,
-      },
-    });
+    return NextResponse.json({ tab, items: data || [], total: Number(count || 0), page, limit, stats });
   } catch (error) {
-    console.error('members-admin-list failed:', error);
-    const e = error as Error;
-    return NextResponse.json({ error: e.message || 'Internal server error' }, { status: 500 });
+    return adminErrorResponse(error, 'members-admin-list');
   }
 });
-
-export async function OPTIONS() {
-  return new NextResponse(null, { status: 204 });
-}

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { withAdmin } from '@/lib/admin/withAuth';
+import { adminErrorResponse, serviceNotConfiguredResponse } from '@/lib/admin/errors';
 import { tryCreateServiceClient } from '@/lib/supabase/admin';
 
 function parseLimit(value: unknown, fallback = 500): number {
@@ -49,7 +50,7 @@ function mapQueryError(error: unknown): string {
 export const GET = withAdmin(async (request) => {
   const supabase = tryCreateServiceClient();
   if (!supabase) {
-    return NextResponse.json({ error: 'Service not configured' }, { status: 503 });
+    return serviceNotConfiguredResponse();
   }
 
   const limit = parseLimit(request.nextUrl.searchParams.get('limit'), 500);
@@ -87,9 +88,7 @@ export const GET = withAdmin(async (request) => {
       },
     });
   } catch (error) {
-    console.error('meeting-attendance-admin-list failed:', error);
-    const e = error as Error;
-    return NextResponse.json({ error: e.message || 'List failed' }, { status: 500 });
+    return adminErrorResponse(error, 'meeting-attendance-admin-list');
   }
 });
 

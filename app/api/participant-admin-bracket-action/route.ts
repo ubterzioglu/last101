@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { withAdmin } from '@/lib/admin/withAuth';
+import { adminErrorResponse, serviceNotConfiguredResponse } from '@/lib/admin/errors';
 import { tryCreateServiceClient } from '@/lib/supabase/admin';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
@@ -218,7 +219,7 @@ export const POST = withAdmin(async (request) => {
   }
 
   const supabase = tryCreateServiceClient();
-  if (!supabase) return NextResponse.json({ error: 'Service not configured' }, { status: 503 });
+  if (!supabase) return serviceNotConfiguredResponse();
 
   try {
     if (action === 'add') {
@@ -247,9 +248,7 @@ export const POST = withAdmin(async (request) => {
 
     return NextResponse.json({ error: 'Unsupported action' }, { status: 400 });
   } catch (error) {
-    console.error('participant-admin-bracket-action failed:', error);
-    const e = error as Error;
-    return NextResponse.json({ error: e.message || 'Internal server error' }, { status: 500 });
+    return adminErrorResponse(error, 'participant-admin-bracket-action');
   }
 });
 

@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { withAdmin } from '@/lib/admin/withAuth';
+import { adminErrorResponse, serviceNotConfiguredResponse } from '@/lib/admin/errors';
 import { tryCreateServiceClient } from '@/lib/supabase/admin';
+import { revalidatePublicProviders } from '@/lib/cache/revalidate-public';
 
 const ALLOWED_ACTIONS = new Set(['approve', 'reject', 'pending', 'delete']);
 
@@ -41,7 +43,7 @@ function buildProviderPayload(submission: Record<string, unknown>) {
 export const POST = withAdmin(async (request) => {
   const supabase = tryCreateServiceClient();
   if (!supabase) {
-    return NextResponse.json({ error: 'Service not configured' }, { status: 503 });
+    return serviceNotConfiguredResponse();
   }
 
   try {
@@ -55,8 +57,9 @@ export const POST = withAdmin(async (request) => {
     }
 
     if (action === 'delete') {
-      const { error } = await supabase.from('provider_submissions').delete().eq('id', id);
+      const { data: deleted, error } = await supabase.from('provider_submissions').delete().eq('id', id).select('id');
       if (error) throw error;
+      if (!deleted || deleted.length === 0) return NextResponse.json({ error: 'Kayıt bulunamadı.' }, { status: 404 });
       return NextResponse.json({ ok: true });
     }
 
@@ -102,6 +105,7 @@ export const POST = withAdmin(async (request) => {
 
       if (updateSubmissionError) throw updateSubmissionError;
 
+      revalidatePublicProviders();
       return NextResponse.json({ ok: true, approvedProviderId });
     }
 
@@ -119,9 +123,7 @@ export const POST = withAdmin(async (request) => {
 
     return NextResponse.json({ ok: true });
   } catch (error) {
-    console.error('provider-submissions-admin-action failed:', error);
-    const message = error instanceof Error ? error.message : 'Internal server error';
-    return NextResponse.json({ error: message }, { status: 500 });
+    return adminErrorResponse(error, 'provider-submissions-admin-action');
   }
 });
 

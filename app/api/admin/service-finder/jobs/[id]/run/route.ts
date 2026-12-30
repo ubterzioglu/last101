@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { withAdmin } from '@/lib/admin/withAuth';
+import { adminErrorResponse } from '@/lib/admin/errors';
 import { PIPELINE_SECRET_HEADER } from '@/lib/admin/headers';
 
 interface RouteContext {
@@ -28,6 +29,6 @@ export const POST = withAdmin<RouteContext>(async (request, context) => {
     const payload = await response.json().catch(() => ({}));
     return NextResponse.json(payload, { status: response.status });
   } catch (error) {
-    return NextResponse.json({ error: (error as Error).message || 'Internal server error' }, { status: 500 });
+    return adminErrorResponse(error, 'admin/service-finder/jobs/[id]/run');
   }
 });

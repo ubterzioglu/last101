@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { withAdmin } from '@/lib/admin/withAuth';
+import { adminErrorResponse, serviceNotConfiguredResponse } from '@/lib/admin/errors';
 import { normalizeFounderStatus } from '@/lib/founder';
+import { founderVoteToken } from '@/lib/security/founder-token';
 import { tryCreateServiceClient } from '@/lib/supabase/admin';
 
 function parseLimit(value: unknown, fallback = 300): number {
@@ -16,7 +18,7 @@ export async function OPTIONS() {
 export const GET = withAdmin(async (request) => {
   const supabase = tryCreateServiceClient();
   if (!supabase) {
-    return NextResponse.json({ error: 'Service not configured' }, { status: 503 });
+    return serviceNotConfiguredResponse();
   }
 
   const limit = parseLimit(request.nextUrl.searchParams.get('limit'));
@@ -60,9 +62,14 @@ export const GET = withAdmin(async (request) => {
       rejected: allItems.filter((item) => normalizeFounderStatus(item.status) === 'rejected').length,
     };
 
-    return NextResponse.json({ ok: true, items: items.slice(0, limit), stats });
+    // Approved founders get their per-founder survey link token (lib/security/founder-token.ts).
+    const withTokens = items.slice(0, limit).map((item) => ({
+      ...item,
+      vote_token: normalizeFounderStatus(item.status) === 'approved' ? founderVoteToken(String(item.id)) : null,
+    }));
+
+    return NextResponse.json({ ok: true, items: withTokens, total: items.length, stats });
   } catch (error) {
-    console.error('founder-submissions-admin-list GET failed:', error);
-    return NextResponse.json({ error: (error as Error)?.message || 'Başvurular yüklenemedi.' }, { status: 500 });
+    return adminErrorResponse(error, 'founder-submissions-admin-list');
   }
 });

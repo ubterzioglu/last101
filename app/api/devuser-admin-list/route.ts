@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { withAdmin } from '@/lib/admin/withAuth';
+import { adminErrorResponse, serviceNotConfiguredResponse } from '@/lib/admin/errors';
 import { tryCreateServiceClient } from '@/lib/supabase/admin';
 
 const ALLOWED_STATUSES = new Set(['pending', 'approved', 'rejected']);
@@ -96,7 +97,7 @@ async function runQueryWithFallback({
 export const GET = withAdmin(async (request) => {
   const supabase = tryCreateServiceClient();
   if (!supabase) {
-    return NextResponse.json({ error: 'Service not configured' }, { status: 503 });
+    return serviceNotConfiguredResponse();
   }
 
   try {
@@ -135,9 +136,7 @@ export const GET = withAdmin(async (request) => {
       count: Number(count || 0),
     });
   } catch (error) {
-    console.error('devuser-admin-list failed:', error);
-    const e = error as Error;
-    return NextResponse.json({ error: e.message || 'Internal server error' }, { status: 500 });
+    return adminErrorResponse(error, 'devuser-admin-list');
   }
 });
 

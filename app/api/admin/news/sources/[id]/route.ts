@@ -13,7 +13,7 @@ export const PATCH = withAdmin<RouteContext>(async (request, context) => {
   try {
     const body = await request.json();
     const item = await updateNewsSource(id, body);
-    if (!item) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    if (!item) return NextResponse.json({ error: 'Kaynak bulunamadı.' }, { status: 404 });
     return NextResponse.json({ item });
   } catch (error) {
     return newsErrorResponse(error, 'admin/news/sources/[id]');

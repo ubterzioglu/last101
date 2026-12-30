@@ -1,115 +1,90 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
-import { isAdminAuthorized } from '@/lib/admin/adminAuth';
+import { NextResponse } from 'next/server';
+import { withAdmin } from '@/lib/admin/withAuth';
+import { AdminInputError, adminErrorResponse, serviceNotConfiguredResponse } from '@/lib/admin/errors';
+import { tryCreateServiceClient } from '@/lib/supabase/admin';
 
-function normalizeOptionalString(value: unknown): string | null {
+const AGENCY_COLUMNS = 'id, name, url, description, category, status, created_at, updated_at';
+
+function normalizeOptionalString(value: unknown, maxLength: number): string | null {
   if (typeof value !== 'string' || !value.trim()) return null;
-  return value.trim();
+  return value.trim().slice(0, maxLength);
 }
 
-function normalizeRequiredString(value: unknown): string {
-  if (typeof value !== 'string' || !value.trim()) {
-    throw new Error('Required field is missing or empty');
+function normalizeRequiredString(value: unknown, label: string, maxLength: number): string {
+  if (typeof value !== 'string' || !value.trim()) throw new AdminInputError(`${label} zorunludur.`);
+  return value.trim().slice(0, maxLength);
+}
+
+function normalizeUrl(value: unknown): string {
+  const raw = normalizeRequiredString(value, 'Web adresi', 500);
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') throw new Error('protocol');
+    return parsed.toString();
+  } catch {
+    throw new AdminInputError('Web adresi http:// veya https:// ile başlayan geçerli bir adres olmalı.');
   }
-  return value.trim();
 }
 
 function normalizeStatus(value: unknown): 'active' | 'inactive' {
   return value === 'active' ? 'active' : 'inactive';
 }
 
-export async function POST(request: NextRequest) {
-  try {
-    const auth = await isAdminAuthorized(request);
-    if (!auth.ok) {
-      return NextResponse.json({ error: auth.reason || 'Unauthorized' }, { status: auth.status });
-    }
+function readPayload(body: Record<string, unknown>) {
+  return {
+    name: normalizeRequiredString(body.name, 'Ajans adı', 200),
+    url: normalizeUrl(body.url),
+    description: normalizeRequiredString(body.description, 'Açıklama', 2000),
+    category: normalizeOptionalString(body.category, 120),
+    status: normalizeStatus(body.status),
+  };
+}
 
-    const supabase = await createClient();
-    const body = await request.json();
-    const action = body.action;
+/**
+ * Create / update / delete with the service role (the cookie client had no write policy, so
+ * updates and deletes silently affected 0 rows). Each action reports the real affected row.
+ */
+export const POST = withAdmin(async (request) => {
+  const supabase = tryCreateServiceClient();
+  if (!supabase) return serviceNotConfiguredResponse();
+
+  try {
+    const body = (await request.json()) as Record<string, unknown>;
+    const action = body?.action;
 
     if (action === 'create') {
-      const name = normalizeRequiredString(body.name);
-      const url = normalizeRequiredString(body.url);
-      const description = normalizeRequiredString(body.description);
-      const category = normalizeOptionalString(body.category);
-      const status = normalizeStatus(body.status);
-
-      const { data: newAgency, error } = await supabase
+      const { data, error } = await supabase
         .from('recruitment_agencies')
-        .insert([
-          {
-            name,
-            url,
-            description,
-            category: category || null,
-            status,
-          }
-        ])
-        .select('id, name, url, description, category, status, created_at, updated_at')
+        .insert([readPayload(body)])
+        .select(AGENCY_COLUMNS)
         .single();
-
-      if (error) {
-        console.error('Create error:', error);
-        return NextResponse.json({ error: 'Database error' }, { status: 500 });
-      }
-
-      return NextResponse.json({ agency: newAgency });
-
-    } else if (action === 'update') {
-      const id = normalizeRequiredString(body.id);
-      const name = normalizeRequiredString(body.name);
-      const url = normalizeRequiredString(body.url);
-      const description = normalizeRequiredString(body.description);
-      const category = normalizeOptionalString(body.category);
-      const status = normalizeStatus(body.status);
-
-      const { data: updatedAgency, error } = await supabase
-        .from('recruitment_agencies')
-        .update({
-          name,
-          url,
-          description,
-          category: category || null,
-          status,
-          updated_at: new Date().toISOString(),
-        })
-        .eq('id', id)
-        .select('id, name, url, description, category, status, created_at, updated_at')
-        .single();
-
-      if (error) {
-        console.error('Update error:', error);
-        return NextResponse.json({ error: 'Database error' }, { status: 500 });
-      }
-
-      return NextResponse.json({ agency: updatedAgency });
-
-    } else if (action === 'delete') {
-      const id = normalizeRequiredString(body.id);
-
-      const { error } = await supabase
-        .from('recruitment_agencies')
-        .delete()
-        .eq('id', id);
-
-      if (error) {
-        console.error('Delete error:', error);
-        return NextResponse.json({ error: 'Database error' }, { status: 500 });
-      }
-
-      return NextResponse.json({ success: true });
-
-    } else {
-      return NextResponse.json({ error: 'Invalid action' }, { status: 400 });
+      if (error) throw error;
+      return NextResponse.json({ agency: data }, { status: 201 });
     }
 
+    const id = normalizeRequiredString(body?.id, 'Kayıt kimliği', 64);
+
+    if (action === 'update') {
+      const { data, error } = await supabase
+        .from('recruitment_agencies')
+        .update({ ...readPayload(body), updated_at: new Date().toISOString() })
+        .eq('id', id)
+        .select(AGENCY_COLUMNS)
+        .maybeSingle();
+      if (error) throw error;
+      if (!data) return NextResponse.json({ error: 'Ajans bulunamadı.' }, { status: 404 });
+      return NextResponse.json({ agency: data });
+    }
+
+    if (action === 'delete') {
+      const { data, error } = await supabase.from('recruitment_agencies').delete().eq('id', id).select('id');
+      if (error) throw error;
+      if (!data || data.length === 0) return NextResponse.json({ error: 'Ajans bulunamadı.' }, { status: 404 });
+      return NextResponse.json({ success: true, deleted: data.length });
+    }
+
+    return NextResponse.json({ error: 'Geçersiz işlem.' }, { status: 400 });
   } catch (error) {
-    console.error('API Error:', error);
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Internal server error' },
-      { status: 500 }
-    );
+    return adminErrorResponse(error, 'recruitment-agencies-admin-action');
   }
-}
+});

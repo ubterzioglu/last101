@@ -373,18 +373,20 @@ export async function listAdminPosts(params: {
   const category = normalizeCategoryFilter(searchParams.get('category'));
   const q = normalizeText(searchParams.get('q'), 120);
   const limit = normalizeInteger(searchParams.get('limit'), 1, 200, 50);
+  const page = normalizeInteger(searchParams.get('page'), 1, 100000, 1);
+  const offset = (page - 1) * limit;
   const source = normalizeText(searchParams.get('source'), 120);
   const featured = searchParams.get('featured');
   const language = normalizeLanguageFilter(searchParams.get('language'));
 
   let query = client
     .from('news_posts')
-    .select(NEWS_POST_SELECT)
+    .select(NEWS_POST_SELECT, { count: 'exact' })
     .order('is_featured', { ascending: false })
     .order('featured_rank', { ascending: true, nullsFirst: false })
     .order('published_at', { ascending: false, nullsFirst: false })
     .order('created_at', { ascending: false })
-    .limit(limit);
+    .range(offset, offset + limit - 1);
 
   if (status !== 'all') query = query.eq('status', status);
   if (category !== 'all') query = query.eq('category', category);
@@ -404,7 +406,7 @@ export async function listAdminPosts(params: {
     return countQuery;
   };
 
-  const [{ data, error }, total, pending, draft, published, rejected, archived] = await Promise.all([
+  const [{ data, error, count: filteredCount }, total, pending, draft, published, rejected, archived] = await Promise.all([
     query,
     countByStatus('all'),
     countByStatus('pending_review'),
@@ -418,6 +420,10 @@ export async function listAdminPosts(params: {
 
   return {
     items: (data || []) as NewsPostAdminRecord[],
+    /** Rows matching every filter (status, category, search, ...), for "x / N" and paging. */
+    total: Number(filteredCount || 0),
+    page,
+    limit,
     stats: {
       total: Number(total.count || 0),
       pending_review: Number(pending.count || 0),
@@ -743,10 +749,14 @@ export async function updateNewsPipelineSettings(body: JsonRecord, client?: Supa
   return data as NewsPipelineSettingsRecord;
 }
 
+/**
+ * Stores a validated cover image. `contentType` and `extension` come from the magic-byte check in
+ * `lib/admin/imageUpload.ts` (never from the browser) and `slug` is already a safe segment.
+ */
 export async function uploadNewsCoverFile(params: {
-  fileName: string;
   file: ArrayBuffer;
   contentType: string;
+  extension: string;
   slug: string;
   client?: SupabaseClient;
 }) {
@@ -754,14 +764,14 @@ export async function uploadNewsCoverFile(params: {
   const date = new Date();
   const year = date.getUTCFullYear();
   const month = String(date.getUTCMonth() + 1).padStart(2, '0');
-  const extension = params.fileName.includes('.') ? params.fileName.split('.').pop() || 'webp' : 'webp';
-  const safeExtension = extension.toLowerCase().replace(/[^a-z0-9]/g, '') || 'webp';
-  const path = `news/${year}/${month}/${params.slug}-${Date.now()}.${safeExtension}`;
+  const safeExtension = params.extension.toLowerCase().replace(/[^a-z0-9]/g, '') || 'webp';
+  const safeSlug = params.slug.toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/-{2,}/g, '-').slice(0, 80) || 'haber';
+  const path = `news/${year}/${month}/${safeSlug}-${Date.now()}.${safeExtension}`;
 
   const { error } = await serviceClient.storage
     .from('news')
     .upload(path, params.file, {
-      contentType: params.contentType || 'image/webp',
+      contentType: params.contentType,
       upsert: false,
     });
 
@@ -769,14 +779,4 @@ export async function uploadNewsCoverFile(params: {
 
   const { data } = serviceClient.storage.from('news').getPublicUrl(path);
   return { path, publicUrl: data.publicUrl };
-}
-
-export function mapAdminPostToLegacy(item: NewsPostAdminRecord) {
-  const category = getNewsCategoryLabel(item.category);
-  const status = item.status === 'published' ? 'published' : 'draft';
-  return {
-    ...item,
-    category,
-    status,
-  };
 }
