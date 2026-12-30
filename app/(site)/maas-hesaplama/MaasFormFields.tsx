@@ -3,9 +3,12 @@ import { Field } from '@/components/calc/Field';
 import { FIELD_CONTROL_CLASS } from '@/components/calc/field-styles';
 import { SegmentedControl } from '@/components/calc/SegmentedControl';
 import { CAR_RATES } from '@/lib/salary/company-car';
+import { SALARY_YEARS } from '@/lib/salary/parameters';
 import { cn } from '@/lib/utils/cn';
 import { STATES, TAX_CLASSES } from '@/lib/salary/types';
 import type { MaasFieldUpdater, MaasFormState } from './maas-form-state';
+
+const YEAR_OPTIONS = SALARY_YEARS.map((year) => ({ value: year, label: String(year) }));
 
 const PERIOD_OPTIONS = [
   { value: 'monthly', label: 'Aylık' },
@@ -65,6 +68,7 @@ interface MaasFormFieldsProps {
 export function MaasFormFields({ form, update }: MaasFormFieldsProps) {
   return (
     <div className="grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <SegmentedControl id="maas-year" label="Hesaplama yılı" options={YEAR_OPTIONS} value={form.year} onChange={(v) => update('year', v)} />
       <SegmentedControl id="maas-period" label="Periyot" options={PERIOD_OPTIONS} value={form.period} onChange={(v) => update('period', v)} />
       <SegmentedControl id="maas-type" label="Tip" options={TYPE_OPTIONS} value={form.type} onChange={(v) => update('type', v)} />
       <NumberField id="maas-amount" label="Miktar (€)" value={form.amount} placeholder="5000" onChange={(v) => update('amount', v)} />
@@ -114,8 +118,8 @@ export function MaasFormFields({ form, update }: MaasFormFieldsProps) {
         </>
       ) : (
         <>
-          <NumberField id="maas-pkv-premium" label="PKV Primi (€)" value={form.pkvPremium} onChange={(v) => update('pkvPremium', v)} />
-          <NumberField id="maas-ppv-premium" label="PPV Primi (€)" value={form.ppvPremium} onChange={(v) => update('ppvPremium', v)} />
+          <NumberField id="maas-pkv-premium" label="PKV primi (aylık, toplam €)" value={form.pkvPremium} onChange={(v) => update('pkvPremium', v)} />
+          <NumberField id="maas-ppv-premium" label="PPV primi (aylık, toplam €)" value={form.ppvPremium} onChange={(v) => update('ppvPremium', v)} />
         </>
       )}
 

@@ -4,13 +4,12 @@
 // that is not officially published is never guessed: the calculation keeps the
 // latest verified year's values and the dataset is flagged `provisional: true`.
 
+import type { DataReview, DataSource } from '@/lib/data-review';
+
+export type { DataSource };
+
 export const SALARY_YEARS = [2026, 2027] as const;
 export type SalaryYear = (typeof SALARY_YEARS)[number];
-
-export interface DataSource {
-  label: string;
-  url: string;
-}
 
 /** Steuertarif nach § 32a EStG, so wie ihn der PAP rechnet (Grenzen in Euro, inklusive). */
 export interface IncomeTaxTariff {
@@ -85,7 +84,7 @@ export interface SocialInsuranceParams {
   pvChildReduction: number;
 }
 
-export interface SalaryYearParams {
+export interface SalaryYearParams extends DataReview {
   year: SalaryYear;
   /** true when part of this year's values is not officially published yet. */
   provisional: boolean;
@@ -218,7 +217,7 @@ export const SALARY_PARAMS: Record<SalaryYear, SalaryYearParams> = {
     // (geprüft 2026-12-30)
     provisional: true,
     provisionalNote:
-      '2027 gelir vergisi değerleri resmî olarak yayımlandığında güncellenecek; Lohnsteuer hesaplaması, Maliye Bakanlığının (BMF) 4 Aralık 2026 tarihli geçiş kuralı gereği 2026 değerleriyle yapılıyor. Sosyal sigorta kesintileri 2027 değerleriyle hesaplanır.',
+      '2027 gelir vergisi değerleri resmî olarak yayımlandığında güncellenecek; Lohnsteuer hesaplaması, Federal Maliye Bakanlığının (BMF) 4 Aralık 2026 tarihli geçiş kuralı gereği 2026 değerleriyle yapılıyor. Sosyal sigorta kesintileri 2027 değerleriyle hesaplanır.',
     reviewedAt: '2026-12-30',
     tax: PAP_2026,
     social: SOCIAL_2027,

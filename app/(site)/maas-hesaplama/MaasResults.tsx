@@ -4,8 +4,10 @@ import { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { MetricCell, MetricGrid } from '@/components/calc/MetricGrid';
 import type { SiteTone } from '@/components/site/tones';
+import { ToolDataReview } from '@/components/tools/ToolDataReview';
 import { Card } from '@/components/ui/Card';
 import { formatCurrency } from '@/lib/salary/calculator';
+import { getSalaryParams } from '@/lib/salary/parameters';
 import type { SalaryResult } from '@/lib/salary/types';
 import { cn } from '@/lib/utils/cn';
 
@@ -39,7 +41,7 @@ interface BreakdownRowData {
   value: number;
 }
 
-/** Same rows as before; yearly values are the monthly values times 12. */
+/** Yearly values are the monthly values times 12. */
 function buildBreakdown(result: SalaryResult, factor: 1 | 12): BreakdownRowData[] {
   const rows: BreakdownRowData[] = [{ label: 'Lohnsteuer (Gelir Vergisi)', value: result.tax.lohnsteuer * factor }];
   if (result.kirchensteuer > 0) {
@@ -52,6 +54,9 @@ function buildBreakdown(result: SalaryResult, factor: 1 | 12): BreakdownRowData[
     { label: 'Pflegeversicherung (Bakım)', value: result.social.pv * factor },
     { label: 'Rentenversicherung (Emeklilik)', value: result.social.rv * factor },
     { label: 'Arbeitslosenversicherung (İşsizlik)', value: result.social.av * factor },
+    ...(result.pkvEmployerSubsidy > 0
+      ? [{ label: 'PKV/PPV işveren katkısı (primden düşüldü)', value: result.pkvEmployerSubsidy * factor }]
+      : []),
   ];
 }
 
@@ -98,6 +103,7 @@ const SECTION_TITLE = 'text-[clamp(1.5rem,2.6vw,2rem)] font-extrabold leading-ti
 export function MaasResults({ result }: { result: SalaryResult }) {
   const [showMonthlyBreakdown, setShowMonthlyBreakdown] = useState(false);
   const [showYearlyBreakdown, setShowYearlyBreakdown] = useState(false);
+  const params = getSalaryParams(result.year);
 
   return (
     <>
@@ -135,6 +141,7 @@ export function MaasResults({ result }: { result: SalaryResult }) {
             rows={buildBreakdown(result, 12)}
           />
         </div>
+        <ToolDataReview review={params} lead={`Hesaplama yılı: ${result.year}`} className="mt-5" />
       </Card>
     </>
   );
