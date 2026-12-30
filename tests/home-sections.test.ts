@@ -16,7 +16,7 @@ import { HomeHero } from '@/components/home/HomeHero';
 import { HomeServicesSection } from '@/components/home/HomeServicesSection';
 import { NewsCarousel } from '@/components/sections/NewsCarousel';
 import { CONTACT_CHANNELS } from '@/constants/contact-channels';
-import { HOMEPAGE_FAQ_ITEMS, HOMEPAGE_ITEMS, HOME_INTENT_ITEMS } from '@/constants/home-data';
+import { HOMEPAGE_FAQ_ITEMS, HOMEPAGE_ITEMS, HOME_INTENT_ITEMS, HOME_PAGE_DATES } from '@/constants/home-data';
 
 const WHATSAPP_HREF = 'https://chat.whatsapp.com/JXzMvjJoc57EKDDABSB0jo';
 
@@ -264,12 +264,14 @@ describe('HomePage', () => {
     expect($('article')).toHaveLength(SAMPLE_NEWS.length);
   });
 
-  it('keeps the five JSON-LD blocks and points both Speakable selectors at real elements', async () => {
+  it('renders one WebPage node (with Speakable), no HowTo, and points both Speakable selectors at real elements', async () => {
     const $ = await renderHomePage();
     const payloads = jsonLdPayloads($);
     const speakable = payloads.find((payload) => 'speakable' in payload)?.speakable as { cssSelector: string[] };
 
-    expect(payloads.map((payload) => payload['@type'])).toEqual(['WebPage', 'BreadcrumbList', 'FAQPage', 'HowTo', 'WebPage']);
+    expect(payloads.map((payload) => payload['@type'])).toEqual(['WebPage', 'BreadcrumbList', 'FAQPage']);
+    expect(payloads[0]['@id']).toBe('https://almanya101.de/');
+    expect(payloads[0].speakable).toBeDefined();
     expect(speakable.cssSelector).toEqual(['.home-hero p', '.faq-section p']);
     for (const selector of speakable.cssSelector) {
       expect($(selector).length, selector).toBeGreaterThan(0);
@@ -298,12 +300,12 @@ describe('HomePage', () => {
   });
 
   it('keeps the JSON-LD values', async () => {
-    const [webPage, breadcrumb, faq, howTo] = jsonLdPayloads(await renderHomePage());
+    const [webPage, breadcrumb, faq] = jsonLdPayloads(await renderHomePage());
 
     expect(webPage).toMatchObject({
       name: "Almanya'da Yaşam ve İş İçin Türkçe Rehber",
-      datePublished: '2026-01-01',
-      dateModified: '2026-10-24',
+      datePublished: HOME_PAGE_DATES.published,
+      dateModified: HOME_PAGE_DATES.modified,
     });
     expect(breadcrumb.itemListElement).toEqual([
       expect.objectContaining({ position: 1, name: 'Ana Sayfa' }),
@@ -313,15 +315,8 @@ describe('HomePage', () => {
         expect.objectContaining({ name: item.question, acceptedAnswer: expect.objectContaining({ text: item.answer }) })
       )
     );
-    expect(howTo.name).toBe("Almanya'da Düzen Kurmak İçin İlk 6 Adım");
-    expect((howTo.step as Array<{ name: string }>).map((step) => step.name)).toEqual([
-      'Adres kaydı (Anmeldung)',
-      'Vergi numarası (Steuernummer)',
-      'Sağlık sigortası (Krankenversicherung)',
-      'Banka hesabı açma',
-      'Telefon hattı ve internet',
-      'Oturum izni (Aufenthaltstitel)',
-    ]);
+    // The six first steps are visible content only (HowTo rich results are retired).
+    expect(JSON.stringify(jsonLdPayloads(await renderHomePage()))).not.toContain('&apos;');
   });
 
   it('links every home card, every intent and at least as many internal pages as before', async () => {
@@ -378,9 +373,9 @@ describe('HomePage', () => {
     const $ = await renderHomePage();
     const backToTop = $('a[aria-label="Yukarı git"]');
 
-    expect($.root().text()).toContain('Yayın tarihi: Ocak 2026 · Son güncelleme: 24 Ekim 2026');
+    expect($.root().text()).toContain('Yayın tarihi: Ocak 2026 · Son güncelleme: 30 Aralık 2026');
     expect($('time[datetime="2026-01-01"]')).toHaveLength(1);
-    expect($('time[datetime="2026-10-24"]')).toHaveLength(1);
+    expect($(`time[datetime="${HOME_PAGE_DATES.modified}"]`)).toHaveLength(1);
     expect(backToTop.attr('href')).toBe('#');
     expect((backToTop.attr('class') ?? '').split(/\s+/)).toEqual(
       expect.arrayContaining(['fixed', 'rounded-full', 'border-line', 'bg-white', 'shadow-float'])

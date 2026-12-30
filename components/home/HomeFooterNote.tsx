@@ -1,5 +1,6 @@
 import { ArrowUp } from 'lucide-react';
 import { Container } from '@/components/ui/Container';
+import { HOME_PAGE_DATES, formatHomeDate } from '@/constants/home-data';
 
 /** Publication dates as a muted line, plus the fixed back-to-top link. */
 export function HomeFooterNote() {
@@ -7,8 +8,12 @@ export function HomeFooterNote() {
     <>
       <Container className="py-6">
         <p className="text-sm text-muted">
-          Yayın tarihi: <time dateTime="2026-01-01">Ocak 2026</time> &middot; Son güncelleme:{' '}
-          <time dateTime="2026-10-24">24 Ekim 2026</time>
+          Yayın tarihi:{' '}
+          <time dateTime={HOME_PAGE_DATES.published}>
+            {formatHomeDate(HOME_PAGE_DATES.published, { month: 'long', year: 'numeric' })}
+          </time>{' '}
+          &middot; Son güncelleme:{' '}
+          <time dateTime={HOME_PAGE_DATES.modified}>{formatHomeDate(HOME_PAGE_DATES.modified)}</time>
         </p>
       </Container>
       <a

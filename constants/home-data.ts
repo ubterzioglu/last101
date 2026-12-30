@@ -132,6 +132,20 @@ export const NEW_TOOL_ITEMS: HomeLinkItem[] = TOOL_CATALOG.map(toHomeLinkItem);
 
 export const HOMEPAGE_ITEMS: HomeLinkItem[] = [...NEW_TOOL_ITEMS, ...TOOL_ITEMS, ...OTHER_LINK_ITEMS];
 
+/**
+ * Publication dates of the home page itself: rendered in the footer note and
+ * in the WebPage JSON-LD (one source, so the two never drift apart).
+ */
+export const HOME_PAGE_DATES = {
+  published: '2026-01-01',
+  modified: '2026-12-30',
+} as const;
+
+/** Turkish long date for an ISO day, e.g. '2026-12-30' -> '30 Aralık 2026'. */
+export function formatHomeDate(isoDay: string, options: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long', year: 'numeric' }): string {
+  return new Date(`${isoDay}T00:00:00Z`).toLocaleDateString('tr-TR', { ...options, timeZone: 'UTC' });
+}
+
 export const HOME_INTENT_ITEMS: HomeIntentItem[] = [
   { label: "Almanya'ya taşınıyorum", href: '/almanya-yolunu-sec' },
   { label: 'İş arıyorum', href: '/is-ilanlari' },
@@ -141,7 +155,7 @@ export const HOME_INTENT_ITEMS: HomeIntentItem[] = [
 
 export const HOME_GUIDE_STEPS: string[] = [
   'Adres kaydı (Anmeldung)',
-  'Vergi numarası (Steuernummer)',
+  'Vergi kimlik numarası (Steuer-ID)',
   'Sağlık sigortası (Krankenversicherung)',
   'Banka hesabı açma',
   'Telefon hattı ve internet',

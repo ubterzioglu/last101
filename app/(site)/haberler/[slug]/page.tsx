@@ -72,6 +72,7 @@ export default async function NewsDetailPage({ params }: NewsDetailPageProps) {
   return (
     <>
       <ArticleJsonLd
+        type="NewsArticle"
         title={article.title}
         description={article.summary || article.title}
         datePublished={article.publishedAt}
