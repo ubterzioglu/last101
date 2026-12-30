@@ -35,7 +35,7 @@ const ENTRIES: readonly GuideEntry[] = [
       <>
         <Paragraph>
           Hesaplayıcılar (maaş hesaplama gibi) giriş yapmamış ziyaretçiye yalnızca tanıtım bölümünü gösterir; aracı
-          kullanmak için <Code>/giris</Code> ekranından giriş yapılır. Soru-cevap araçlarında ilk birkaç soru girişsiz
+          kullanmak için <Code>/giris</Code> ekranından giriş yapılır. Soru-cevap araçlarında ilk 3 soru girişsiz
           görülebilir, devamı için giriş istenir. Giriş sonrası kullanıcı kaldığı araca döner.
         </Paragraph>
         <Bullets>
