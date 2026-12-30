@@ -14,7 +14,7 @@ export default function CerezPolitikasiPage() {
     <LegalPage
       title="Çerez Politikası"
       description="almanya101’i daha iyi sunabilmek için çerezler kullanıyoruz. Bu politika, hangi çerezleri neden kullandığımızı, analitik izninin nasıl çalıştığını ve tercihlerinizi nasıl yönetebileceğinizi açıklar."
-      lastUpdated="24 Ekim 2026"
+      lastUpdated="30 Aralık 2026"
     >
       <LegalSection heading="1. Çerez Nedir?">
         <p>
@@ -32,33 +32,50 @@ export default function CerezPolitikasiPage() {
             oturumunuzun korunması) için gereklidir; devre dışı bırakılamaz.
           </li>
           <li>
-            <strong>Analitik çerezler:</strong> Ziyaretçi
-            sayısı ve sayfa kullanımı gibi anonim istatistikleri ölçmemize
+            <strong>Analitik çerezler:</strong> Google Analytics ve Microsoft
+            Clarity, sayfa kullanımı ve etkileşim istatistiklerini ölçmemize
             yardımcı olur. Yalnızca açık izninizle yüklenir.
+          </li>
+          <li>
+            <strong>Çerezsiz sayım:</strong> GoatCounter, ziyaret edilen sayfa
+            sayılarını çerez kullanmadan ve kişisel veri saklamadan sayar. Bu
+            sayım izne bağlı değildir.
           </li>
           <li>
             <strong>Tercih kaydı:</strong> Analitik çerez
             kararınız (kabul veya ret), tarayıcınızın yerel depolamasında
             saklanır; böylece her ziyarette yeniden sorulmaz.
           </li>
+          <li>
+            <strong>Araç yanıtları:</strong> Soru-cevap araçlarında
+            verdiğiniz yanıtlar, giriş yaptıktan sonra sonucu görebilmeniz için
+            yalnızca o tarayıcı sekmesinin oturum depolamasında
+            (sessionStorage) tutulur, sunucumuza gönderilmez ve sekme
+            kapanınca silinir.
+          </li>
         </ul>
       </LegalSection>
 
-      <LegalSection heading="3. Analitik İzniniz Olmadan Ölçüm Yapmayız">
+      <LegalSection heading="3. İzniniz Olmadan Çerezli Ölçüm Yapmayız">
         <p>
-          Sitemizde üç analitik hizmet kullanıyoruz: Google Analytics, GoatCounter
-          ve Microsoft Clarity. Bu hizmetlerin betikleri ve çerezleri{' '}
+          Google Analytics ve Microsoft Clarity betikleri ve çerezleri{' '}
           <strong>yalnızca açık izniniz sonrasında</strong>{' '}
-          yüklenir. İzin vermezseniz hiçbir analitik istek yapılmaz. Kabul ve ret
-          seçenekleri eşdeğerdir; ikisi de tek tıkla kullanılabilir.
+          yüklenir. İzin vermezseniz bu hizmetlere hiçbir istek yapılmaz. Kabul
+          ve ret seçenekleri eşdeğerdir; ikisi de tek tıkla kullanılabilir.
+        </p>
+        <p>
+          GoatCounter ise her ziyarette çalışır: çerez kullanmaz, IP adresinizi
+          saklamaz ve sizi ziyaretler arasında tanımaz; yalnızca hangi sayfanın
+          kaç kez açıldığını sayar. Yönetim paneli, üye alanı ve yazar
+          panellerinde hiçbir analitik araç çalışmaz.
         </p>
       </LegalSection>
 
       <LegalSection heading="4. Üçüncü Taraf Çerezleri">
         <p>
-          İzin vermeniz hâlinde Google Analytics (Google Ireland Ltd.),
-          GoatCounter ve Microsoft Clarity (Microsoft Corp.) kendi çerezlerini
-          kullanabilir. Bu çerezler ilgili sağlayıcının gizlilik politikalarına
+          İzin vermeniz hâlinde Google Analytics (Google Ireland Ltd.) ve
+          Microsoft Clarity (Microsoft Corp.) kendi çerezlerini kullanabilir.
+          GoatCounter çerez kullanmaz. Bu çerezler ilgili sağlayıcının gizlilik politikalarına
           tabidir. Sağlayıcılar anonimleştirilmiş kullanım verilerini kendi
           altyapılarında işleyebilir.
         </p>
