@@ -11,14 +11,20 @@ import { SectionHeader } from '@/components/site/SectionHeader';
 import { toneAt } from '@/components/site/tones';
 import { Button } from '@/components/ui/Button';
 import { Section } from '@/components/ui/Section';
+import { getContentAvailability } from '@/lib/content/availability';
 import { getPublishedRehberArticles } from '@/lib/rehber-articles';
 import { SITE_URL } from '@/lib/utils/constants';
 
-export const metadata = createMetadata({
-  title: 'Rehber',
-  description: 'Almanya ile ilgili kapsamlı rehberler ve makaleler. Her konuda detaylı bilgiler.',
-  path: '/rehber',
-});
+/** An empty hub is noindex (and left out of the sitemap and navigation) until the first article. */
+export async function generateMetadata() {
+  const { rehber: hasArticles } = await getContentAvailability();
+  return createMetadata({
+    title: "Almanya Rehberleri: Yaşam, Bürokrasi ve Çalışma",
+    description: "Almanya'da yaşam, bürokrasi ve çalışma üzerine adım adım rehberler ve makaleler.",
+    path: '/rehber',
+    noIndex: !hasArticles,
+  });
+}
 
 // ISR: rehber writes call revalidatePublicRehber(); 10 minutes is the fallback.
 export const revalidate = 600;
@@ -45,7 +51,7 @@ export default async function RehberPage() {
       <PageHead
         breadcrumb={[{ label: 'Ana Sayfa', href: '/' }, { label: 'Rehber' }]}
         title="Kapsamlı Rehberler"
-        description="Almanya ile ilgili her konuda detaylı rehberler ve makaleler. Uzmanlardan güvenilir bilgiler."
+        description="Almanya'da yaşam, bürokrasi ve çalışma üzerine adım adım rehberler ve makaleler."
         stats={
           articles.length > 0
             ? [

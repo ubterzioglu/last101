@@ -13,6 +13,7 @@ import { toneAt } from '@/components/site/tones';
 import { Button } from '@/components/ui/Button';
 import { Section } from '@/components/ui/Section';
 import { SITE_AUTHOR } from '@/lib/authors';
+import { getContentAvailability } from '@/lib/content/availability';
 import { getFeaturedCornerAuthors, getPublishedCornerPostSummaries } from '@/lib/corner';
 import { createMetadata } from '@/lib/seo/metadata';
 import { CANONICAL_SITE_URL } from '@/lib/utils/constants';
@@ -25,21 +26,26 @@ const POST_LIMIT = 120;
 
 export const revalidate = 600;
 
-const blogMetadata = createMetadata({
-  title: BLOG_TITLE,
-  description: BLOG_DESCRIPTION,
-  path: '/blog',
-});
+/** An empty hub is noindex (and left out of the sitemap and navigation) until the first post. */
+export async function generateMetadata(): Promise<Metadata> {
+  const { blog: hasPosts } = await getContentAvailability();
+  const blogMetadata = createMetadata({
+    title: BLOG_TITLE,
+    description: BLOG_DESCRIPTION,
+    path: '/blog',
+    noIndex: !hasPosts,
+  });
 
-export const metadata: Metadata = {
-  ...blogMetadata,
-  alternates: {
-    ...blogMetadata.alternates,
-    types: {
-      'application/rss+xml': [{ url: `${CANONICAL_SITE_URL}/blog/feed.xml`, title: 'Almanya101 Blog' }],
+  return {
+    ...blogMetadata,
+    alternates: {
+      ...blogMetadata.alternates,
+      types: {
+        'application/rss+xml': [{ url: `${CANONICAL_SITE_URL}/blog/feed.xml`, title: 'Almanya101 Blog' }],
+      },
     },
-  },
-};
+  };
+}
 
 export default async function BlogPage() {
   const [authors, posts] = await Promise.all([

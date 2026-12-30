@@ -1,13 +1,19 @@
-import { Globe, Mail, MapPin, Phone, type LucideIcon } from 'lucide-react';
+import { CalendarCheck, Globe, MapPin, Phone, type LucideIcon } from 'lucide-react';
 import { Chip } from '@/components/site/Chip';
 import { TONE_STYLES } from '@/components/site/tones';
 import { cn } from '@/lib/utils/cn';
-import type { Category, Provider } from '@/lib/rehber/types';
+import type { Category } from '@/lib/rehber/types';
+import type { DirectoryProvider } from './directory';
 import { getMonogram, providerIcon, providerTone } from './provider-display';
 
 interface ProviderCardProps {
-  provider: Provider;
+  provider: Pick<
+    DirectoryProvider,
+    'type' | 'name' | 'city' | 'address' | 'phone' | 'website' | 'appointmentUrl' | 'description'
+  >;
   category?: Category;
+  /** Heading level of the provider name; h3 under a section h2 by default. */
+  headingAs?: 'h2' | 'h3';
 }
 
 interface ContactAction {
@@ -22,6 +28,7 @@ function ContactButton({ href, icon: Icon, label, missingLabel, external }: Cont
   if (!href) {
     return (
       <span
+        role="img"
         title={missingLabel}
         aria-label={missingLabel}
         className="flex h-11 w-11 items-center justify-center rounded-btn border border-line text-muted opacity-40"
@@ -45,7 +52,7 @@ function ContactButton({ href, icon: Icon, label, missingLabel, external }: Cont
 }
 
 /** Corteqs directory card: tinted top with monogram and city chip, body, contact row. */
-export function ProviderCard({ provider, category }: ProviderCardProps) {
+export function ProviderCard({ provider, category, headingAs: Heading = 'h3' }: ProviderCardProps) {
   const tone = TONE_STYLES[providerTone(provider.type)];
   const Icon = providerIcon(provider.type);
 
@@ -71,9 +78,9 @@ export function ProviderCard({ provider, category }: ProviderCardProps) {
             {category.label}
           </Chip>
         ) : null}
-        <h3 className="break-words text-[19px] font-extrabold leading-snug tracking-[-0.02em] text-ink">
+        <Heading className="break-words text-[19px] font-extrabold leading-snug tracking-[-0.02em] text-ink">
           {provider.name}
-        </h3>
+        </Heading>
         {provider.address ? (
           <p className="mt-2 flex items-start gap-1.5 text-sm leading-relaxed text-muted">
             <MapPin aria-hidden="true" className="mt-0.5 h-3.5 w-3.5 shrink-0" />
@@ -88,22 +95,25 @@ export function ProviderCard({ provider, category }: ProviderCardProps) {
             <ContactButton
               href={provider.phone ? `tel:${provider.phone}` : undefined}
               icon={Phone}
-              label="Ara"
+              label={`${provider.name}: ara`}
               missingLabel="Telefon yok"
-            />
-            <ContactButton
-              href={provider.email ? `mailto:${provider.email}` : undefined}
-              icon={Mail}
-              label="E-posta gönder"
-              missingLabel="E-posta yok"
             />
             <ContactButton
               href={provider.website}
               icon={Globe}
-              label="Websiteye git"
-              missingLabel="Website yok"
+              label={`${provider.name}: web sitesi`}
+              missingLabel="Web sitesi yok"
               external
             />
+            {provider.appointmentUrl ? (
+              <ContactButton
+                href={provider.appointmentUrl}
+                icon={CalendarCheck}
+                label={`${provider.name}: online randevu`}
+                missingLabel="Online randevu yok"
+                external
+              />
+            ) : null}
           </div>
         </div>
       </div>

@@ -12,13 +12,19 @@ const mocks = vi.hoisted(() => ({
   corner: vi.fn(),
   news: vi.fn(),
   rehber: vi.fn(),
+  cities: vi.fn(),
 }));
 
 vi.mock('@/lib/corner', () => ({ getAllCornerPostsForSitemap: mocks.corner }));
 vi.mock('@/lib/public-news', () => ({ getAllPublishedNewsEntriesForSitemap: mocks.news }));
 vi.mock('@/lib/rehber-articles', () => ({ getAllRehberArticlesForSitemap: mocks.rehber }));
+vi.mock('@/app/(site)/hizmet-rehberi/providers-server', () => ({
+  getHizmetRehberiCitySitemapPaths: mocks.cities,
+}));
 
 import sitemap from '@/app/sitemap';
+import { buildRedirects } from '@/lib/seo/redirects';
+import { TOOL_REGISTRY } from '@/lib/tools/registry';
 
 const BASE = 'https://almanya101.de';
 
@@ -43,11 +49,13 @@ beforeEach(() => {
   mocks.corner.mockReset().mockResolvedValue([]);
   mocks.news.mockReset().mockResolvedValue([]);
   mocks.rehber.mockReset().mockResolvedValue([]);
+  mocks.cities.mockReset().mockResolvedValue([]);
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
 });
 
 describe('sitemap blog entries', () => {
-  it('no longer lists /yazi-dizisi and lists /blog with priority 0.8', async () => {
+  it('no longer lists /yazi-dizisi and lists /blog once with priority 0.8 when posts exist', async () => {
+    mocks.corner.mockResolvedValue([post({ slug: 'yazi--1' })]);
     const all = await urls();
     const blog = await find(`${BASE}/blog`);
 
@@ -56,11 +64,8 @@ describe('sitemap blog entries', () => {
     expect(blog?.priority).toBe(0.8);
   });
 
-  it('gives /blog no lastModified when there are no posts (no fake dates)', async () => {
-    const blog = await find(`${BASE}/blog`);
-
-    expect(blog).toBeDefined();
-    expect(blog?.lastModified).toBeUndefined();
+  it('leaves out the empty, noindex /blog hub', async () => {
+    expect(await find(`${BASE}/blog`)).toBeUndefined();
   });
 
   it('uses the newest publish date as /blog lastModified', async () => {
@@ -148,8 +153,10 @@ describe('sitemap resilience', () => {
     const all = await urls();
 
     expect(all).toContain(BASE);
-    expect(all).toContain(`${BASE}/rehber`);
+    // Unknown state: keep the hub listed, as the navigation does.
     expect(all).toContain(`${BASE}/blog`);
+    // The rehber source answered with no article: its hub is noindex and stays out.
+    expect(all).not.toContain(`${BASE}/rehber`);
     expect(all).toContain(`${BASE}/blog/yazar/almanya101`);
     expect(all).toContain(`${BASE}/haberler/haber-1`);
   });
@@ -183,5 +190,47 @@ describe('sitemap other entries', () => {
 
     expect((await find(`${BASE}/haberler/haber-1`))?.lastModified).toEqual(new Date('2026-10-05T00:00:00.000Z'));
     expect((await find(`${BASE}/rehber/rehber-1`))?.lastModified).toEqual(new Date('2026-10-06T00:00:00.000Z'));
+  });
+});
+
+describe('sitemap hygiene', () => {
+  it('lists every URL once', async () => {
+    mocks.corner.mockResolvedValue([post({ slug: 'yazi--1', authorSlug: 'ayse' })]);
+    mocks.cities.mockResolvedValue(['/hizmet-rehberi/berlin', '/hizmet-rehberi/koeln']);
+    const all = await urls();
+
+    expect(new Set(all).size).toBe(all.length);
+  });
+
+  it('lists every registry tool and the hizmet rehberi city pages', async () => {
+    mocks.cities.mockResolvedValue(['/hizmet-rehberi/berlin']);
+    const all = await urls();
+
+    for (const tool of TOOL_REGISTRY) {
+      expect(all).toContain(`${BASE}${tool.href}`);
+    }
+    expect(all).toContain(`${BASE}/hizmet-rehberi/berlin`);
+  });
+
+  it('lists no URL that redirects', async () => {
+    const redirectSources = buildRedirects()
+      .map((rule) => rule.source)
+      .filter((source) => !source.includes(':') && !source.includes('('));
+    const paths = (await urls()).map((url) => url.slice(BASE.length) || '/');
+
+    for (const source of redirectSources) {
+      expect(paths).not.toContain(source);
+    }
+    for (const retired of ['/yeniarachub', '/software-hub', '/kose-giris', '/kose-panel', '/yazi-dizisi']) {
+      expect(paths).not.toContain(retired);
+    }
+  });
+
+  it('lists no private or noindex route', async () => {
+    const paths = (await urls()).map((url) => url.slice(BASE.length) || '/');
+
+    for (const path of paths) {
+      expect(path).not.toMatch(/^\/(admin|devuser|api|giris|auth)(\/|$)/);
+    }
   });
 });
