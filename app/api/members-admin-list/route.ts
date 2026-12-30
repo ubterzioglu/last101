@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { withAdmin } from '@/lib/admin/withAuth';
 import { adminErrorResponse, serviceNotConfiguredResponse } from '@/lib/admin/errors';
+import { countCreatedSince, listAllAuthUsers } from '@/lib/admin/authUsers';
 import { buildIlikeOrFilter } from '@/lib/news/search';
 import { tryCreateServiceClient } from '@/lib/supabase/admin';
 
@@ -20,11 +21,7 @@ interface AuthUserRow {
 const DEVUSER_COLUMNS = 'id, user_id, login_email, ad_soyad, sehir, rol, approval_status, created_at';
 const DEVUSER_STATUSES = new Set(['pending', 'approved', 'rejected']);
 const AUTH_FILTERS = new Set(['confirmed', 'unconfirmed', 'without_profile']);
-const AUTH_USER_CACHE_MS = 60 * 1000;
-const MAX_AUTH_USERS = 10000;
 const CSV_MAX_ROWS = 10000;
-
-let authUserCache: { at: number; users: Record<string, unknown>[] } | null = null;
 
 function clampInt(value: string | null, fallback: number, min: number, max: number): number {
   const parsed = Number.parseInt(String(value || ''), 10);
@@ -42,23 +39,6 @@ function deriveProvider(user: Record<string, unknown>): string | null {
   }
   const provider = (user?.app_metadata as Record<string, unknown> | undefined)?.provider;
   return typeof provider === 'string' ? provider : null;
-}
-
-/** Every auth user (up to 10k), cached for a minute; GoTrue's admin API has no search. */
-async function fetchAllAuthUsers(supabase: SupabaseClient, fresh: boolean): Promise<Record<string, unknown>[]> {
-  if (!fresh && authUserCache && Date.now() - authUserCache.at < AUTH_USER_CACHE_MS) return authUserCache.users;
-
-  const collected: Record<string, unknown>[] = [];
-  const perPage = 1000;
-  for (let page = 1; collected.length < MAX_AUTH_USERS; page += 1) {
-    const { data, error } = await supabase.auth.admin.listUsers({ page, perPage });
-    if (error) throw error;
-    const users = (data?.users ?? []) as unknown as Record<string, unknown>[];
-    collected.push(...users);
-    if (users.length < perPage) break;
-  }
-  authUserCache = { at: Date.now(), users: collected };
-  return collected;
 }
 
 async function fetchDevuserUserIds(supabase: SupabaseClient): Promise<Set<string>> {
@@ -129,7 +109,7 @@ export const GET = withAdmin(async (request) => {
 
   try {
     const [authUsersRaw, profileIds, devuserTotal, devuserPending] = await Promise.all([
-      fetchAllAuthUsers(supabase, params.get('fresh') === '1'),
+      listAllAuthUsers(supabase, { fresh: params.get('fresh') === '1' }),
       fetchDevuserUserIds(supabase),
       supabase.from('devuser').select('id', { count: 'exact', head: true }),
       supabase.from('devuser').select('id', { count: 'exact', head: true }).eq('approval_status', 'pending'),
@@ -143,7 +123,7 @@ export const GET = withAdmin(async (request) => {
       totalDevusers: Number(devuserTotal.count || 0),
       pendingDevusers: Number(devuserPending.count || 0),
       withoutProfile: allAuthRows.filter((row) => !row.has_devuser_profile).length,
-      newThisWeek: allAuthRows.filter((row) => row.created_at && Date.parse(row.created_at) >= weekAgo).length,
+      newThisWeek: countCreatedSince(authUsersRaw, weekAgo),
     };
 
     if (tab === 'auth') {

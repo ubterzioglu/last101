@@ -32,11 +32,12 @@ export const GET = withAdmin(async (request) => {
   const offset = (page - 1) * limit;
 
   const buildList = (withStatus: boolean) => {
+    const columns: string = withStatus
+      ? 'id, agency_id, agency_name, report_text, status, resolved_at, created_at'
+      : 'id, agency_id, agency_name, report_text, created_at';
     let query = supabase
       .from('broken_link_reports')
-      .select(withStatus ? 'id, agency_id, agency_name, report_text, status, resolved_at, created_at' : 'id, agency_id, agency_name, report_text, created_at', {
-        count: 'exact',
-      })
+      .select(columns, { count: 'exact' })
       .order('created_at', { ascending: false })
       .range(offset, offset + limit - 1);
     if (withStatus && status !== 'all') query = query.eq('status', status);
@@ -61,7 +62,7 @@ export const GET = withAdmin(async (request) => {
     const reports = (list.data || []).map((row) => ({
       status: 'open',
       resolved_at: null,
-      ...(row as Record<string, unknown>),
+      ...(row as unknown as Record<string, unknown>),
     }));
 
     return NextResponse.json({
