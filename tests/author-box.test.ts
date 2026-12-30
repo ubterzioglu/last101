@@ -50,7 +50,7 @@ describe('AuthorBox', () => {
     );
 
     expect($('a[rel="author"]').attr('href')).toBe('/blog/yazar/almanya101');
-    expect($('a[href="/hakkimizda"]').text()).toBe('Yayın ilkeleri');
+    expect($('a[href="/yayin-ilkeleri"]').text()).toBe('Yayın ilkeleri');
     expect($('section').text()).toContain(SITE_AUTHOR_SHORT_BIO);
     expect($('img').attr('src')).toContain('almanya101.png');
   });
@@ -60,7 +60,7 @@ describe('AuthorBox', () => {
       renderToStaticMarkup(createElement(AuthorBox, { name: 'Ayşe Yılmaz', href: '/blog/yazar/ayse', bio: 'Berlin.' })),
     );
 
-    expect($('a[href="/hakkimizda"]')).toHaveLength(0);
+    expect($('a[href="/yayin-ilkeleri"]')).toHaveLength(0);
     expect($('img')).toHaveLength(0);
     expect($('section').text()).toContain('Berlin.');
     expect($('section').text()).toContain('A');

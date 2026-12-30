@@ -7,6 +7,8 @@ import { cn } from '@/lib/utils/cn';
 interface LegalPageProps {
   title: string;
   description: string;
+  /** Small label above the title. Default "Yasal bilgiler". */
+  eyebrow?: string;
   lastUpdated?: string;
   showDisclaimer?: boolean;
   children: ReactNode;
@@ -36,6 +38,7 @@ const LEGAL_PROSE_CLASS = cn(
 export function LegalPage({
   title,
   description,
+  eyebrow = 'Yasal bilgiler',
   lastUpdated,
   showDisclaimer = true,
   children,
@@ -44,7 +47,7 @@ export function LegalPage({
     <>
       <PageHead
         breadcrumb={[{ label: 'Ana Sayfa', href: '/' }, { label: title }]}
-        eyebrow="Yasal bilgiler"
+        eyebrow={eyebrow}
         title={title}
         description={description}
       />

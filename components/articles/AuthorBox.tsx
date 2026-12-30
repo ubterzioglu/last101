@@ -3,8 +3,8 @@ import Link from 'next/link';
 import { SITE_AUTHOR, SITE_AUTHOR_SHORT_BIO } from '@/lib/authors';
 import type { ArticleAuthorKind } from '@/lib/authors';
 
-/** Publishing principles live on the about page. */
-const PUBLISHING_POLICY_HREF = '/hakkimizda';
+/** Sources, editorial review, AI use and corrections. */
+const PUBLISHING_POLICY_HREF = '/yayin-ilkeleri';
 
 interface AuthorBoxProps {
   name: string;
