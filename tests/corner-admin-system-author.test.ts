@@ -49,9 +49,15 @@ function createFakeSupabase() {
   };
 }
 
-vi.mock('@/lib/admin/cornerAuth', () => ({
-  isCornerAdminAuthorized: async () => ({ ok: true, reason: '', status: 200 }),
+vi.mock('@/lib/admin/adminAuth', () => ({
+  isAdminAuthorized: async () => ({ ok: true, reason: '', status: 200, actor: 'admin', scope: 'admin' }),
+  isCornerAdminAuthorized: async () => ({ ok: true, reason: '', status: 200, actor: 'admin', scope: 'admin' }),
 }));
+
+vi.mock('@/lib/admin/audit', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@/lib/admin/audit')>();
+  return { ...original, recordAdminAudit: async () => undefined };
+});
 
 vi.mock('@/lib/admin/cornerAuthorAuth', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/lib/admin/cornerAuthorAuth')>();
@@ -62,6 +68,7 @@ vi.mock('next/cache', () => ({
   revalidatePath: (path: string) => {
     mocks.revalidated.push(path);
   },
+  revalidateTag: () => undefined,
 }));
 
 import { POST } from '@/app/api/corner-admin-action/route';

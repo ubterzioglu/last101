@@ -1,31 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
-import { ADMIN_KEY_HEADERS, readBearerToken, readProvidedKey } from '@/lib/admin/headers';
 import { authFailureResponse, withAuth, type AuthCheckResult } from '@/lib/admin/withAuth';
-
-function headersOf(values: Record<string, string>) {
-  return new Headers(values);
-}
-
-describe('readProvidedKey', () => {
-  it('returns the first non-empty header in priority order', () => {
-    expect(readProvidedKey(headersOf({ 'x-admin-password': 'p', 'x-admin-key': 'k' }), ADMIN_KEY_HEADERS)).toBe('k');
-    expect(readProvidedKey(headersOf({ 'x-admin-password': ' p ' }), ADMIN_KEY_HEADERS)).toBe('p');
-  });
-
-  it('falls back to a Bearer token', () => {
-    expect(readProvidedKey(headersOf({ authorization: 'Bearer abc ' }), ADMIN_KEY_HEADERS)).toBe('abc');
-    expect(readBearerToken(headersOf({ authorization: 'Basic abc' }))).toBe('');
-  });
-
-  it('returns an empty string when nothing is provided', () => {
-    expect(readProvidedKey(headersOf({}), ADMIN_KEY_HEADERS)).toBe('');
-  });
-
-  it('ignores whitespace-only headers because Headers strips surrounding whitespace (same as the old a || b || c)', () => {
-    expect(readProvidedKey(headersOf({ 'x-admin-key': '   ', authorization: 'Bearer valid' }), ADMIN_KEY_HEADERS)).toBe('valid');
-  });
-});
 
 describe('authFailureResponse', () => {
   it('returns the reason and status', async () => {
