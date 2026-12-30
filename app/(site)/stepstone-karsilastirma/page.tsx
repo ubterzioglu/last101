@@ -10,7 +10,7 @@ import { SITE_URL } from '@/lib/utils/constants';
 const HOW_IT_WORKS = [
   'Aylık brüt maaşını ve profilini gir, Stepstone 2026 medyanlarıyla karşılaştır.',
   'Eyalet, meslek grubu, deneyim, şehir gibi 8 farklı boyutta analiz üretilir.',
-  'Kaynak: Stepstone Gehaltsreport 2026 (PDF). Bilgilendirme amaçlıdır.',
+  'Kaynak: StepStone Gehaltsreport 2026 verileri (2027 raporu henüz yayımlanmadı). Bilgilendirme amaçlıdır.',
 ];
 
 const WHY_TEXT =

@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { INITIAL_MAAS_FORM, createInitialMaasForm, toSalaryInput } from '@/app/(site)/maas-hesaplama/maas-form-state';
 import { MaasResults } from '@/app/(site)/maas-hesaplama/MaasResults';
 import { INITIAL_STEPSTONE_FORM, buildResult } from '@/app/(site)/stepstone-karsilastirma/stepstone-compare';
+import { StepstoneResults } from '@/app/(site)/stepstone-karsilastirma/StepstoneResults';
 import { ModeSelect } from '@/app/(site)/vatandaslik-testi/ModeSelect';
 import { QuizQuestion } from '@/app/(site)/vatandaslik-testi/QuizQuestion';
 import { formatSure, shuffleArray, type Soru } from '@/app/(site)/vatandaslik-testi/vatandaslik-data';
@@ -137,6 +138,26 @@ describe('stepstone comparison', () => {
     expect(out.result?.grossYearly).toBe(54000);
     expect(out.result?.rows).toHaveLength(10);
     expect(out.result?.picks.Eyalet).toBe('Berlin');
+  });
+
+  it('labels the data year and shows the source line under the results', () => {
+    const out = buildResult({
+      grossMonthly: '4500',
+      state: 'BE',
+      jobGroup: getSortedJobGroups()[0],
+      experience: EXPERIENCE_OPTIONS[0].value,
+      city: getSortedCities()[0],
+      companySize: COMPANY_SIZE_OPTIONS[0].value,
+      education: 'yes',
+      responsibility: 'no',
+      gender: 'f',
+    });
+    const $ = load(renderToStaticMarkup(createElement(StepstoneResults, { result: out.result! })));
+    expect($('[data-pw="stepstone-result"]').text()).toContain('Kaynak: StepStone Gehaltsreport 2026 verileri');
+    const review = $('[data-pw="tool-data-review"]').text();
+    expect(review).toContain('2027 raporu henüz yayımlanmadı');
+    expect(review).toContain('Son kontrol: Aralık 2026');
+    expect($('a[href="https://www.stepstone.de/gehaltsreport/"]').length).toBe(1);
   });
 });
 
