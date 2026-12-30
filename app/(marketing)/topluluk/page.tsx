@@ -106,7 +106,7 @@ export default function ToplulukPage() {
           </>
         }
         media={
-          <PhotoCard src="/images/site/ofis-ekip.webp" alt="Bir araya gelmiş bir grup insan" priority />
+          <PhotoCard src="/images/site/ofis-ekip.webp" alt="Açık plan bir ofiste masalarında çalışan insanlar" priority />
         }
       />
 
