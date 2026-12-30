@@ -48,6 +48,15 @@ export type ToolAccess = 'login' | 'after-3' | 'none';
 
 export type ToolRegistryCategory = ToolCatalogItem['category'] | 'Para ve Günlük Hayat';
 
+/** Category order on the tool hub, in llms.txt and in /ai/service.json. */
+export const TOOL_CATEGORY_ORDER: readonly ToolRegistryCategory[] = [
+  'Rota ve Strateji',
+  'Kariyer ve Gelir',
+  'Para ve Günlük Hayat',
+  'Hazırlık ve Yerleşim',
+  'Yaşam ve Destek',
+];
+
 export interface ToolRegistryEntry {
   /** URL path without the leading slash, e.g. `maas-hesaplama`, `tatil/almanya`. */
   slug: string;

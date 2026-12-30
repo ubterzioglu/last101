@@ -45,3 +45,12 @@ export function hiddenSectionHrefs(availability: ContentAvailability): string[] 
     .filter((key) => !availability[key])
     .map((key) => CONTENT_SECTION_HREFS[key]);
 }
+
+/** Hidden hub hrefs for files built outside a page render; on any failure nothing is hidden. */
+export async function getHiddenSectionHrefsSafe(): Promise<string[]> {
+  try {
+    return hiddenSectionHrefs(await getContentAvailability());
+  } catch {
+    return [];
+  }
+}

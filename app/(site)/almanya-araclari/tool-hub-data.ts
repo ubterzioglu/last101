@@ -1,17 +1,16 @@
 import { Briefcase, ClipboardCheck, Compass, HeartHandshake, Wallet, type LucideIcon } from 'lucide-react';
 import type { ServiceItem } from '@/components/site/ServiceTile';
 import type { SiteTone } from '@/components/site/tones';
-import { TOOL_ACCESS_LABELS, type ToolRegistryCategory, type ToolRegistryEntry } from '@/lib/tools/registry';
+import {
+  TOOL_ACCESS_LABELS,
+  TOOL_CATEGORY_ORDER,
+  type ToolRegistryCategory,
+  type ToolRegistryEntry,
+} from '@/lib/tools/registry';
 
 export type ToolCategory = ToolRegistryCategory;
 
-export const TOOL_CATEGORY_ORDER: readonly ToolCategory[] = [
-  'Rota ve Strateji',
-  'Kariyer ve Gelir',
-  'Para ve Günlük Hayat',
-  'Hazırlık ve Yerleşim',
-  'Yaşam ve Destek',
-];
+export { TOOL_CATEGORY_ORDER };
 
 export const CATEGORY_META: Record<ToolCategory, { description: string; tone: SiteTone; icon: LucideIcon }> = {
   'Rota ve Strateji': {
