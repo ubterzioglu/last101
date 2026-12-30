@@ -15,9 +15,11 @@ import {
   SITE_URL,
 } from '@/lib/utils/constants';
 import { SITE_COLORS } from '@/constants/design-tokens';
+import { INDEX_ROBOTS } from '@/lib/seo/metadata';
 
 const jakarta = Plus_Jakarta_Sans({
-  subsets: ['latin'],
+  // latin-ext carries the Turkish letters (ğ, ş, ı, İ) so they do not fall back.
+  subsets: ['latin', 'latin-ext'],
   display: 'swap',
   variable: '--font-sans',
 });
@@ -64,17 +66,7 @@ export const metadata: Metadata = {
     images: [`${SITE_URL}${DEFAULT_OG_IMAGE}`],
   },
 
-  robots: {
-    index: true,
-    follow: true,
-    googleBot: {
-      index: true,
-      follow: true,
-      'max-video-preview': -1,
-      'max-image-preview': 'large',
-      'max-snippet': -1,
-    },
-  },
+  robots: INDEX_ROBOTS,
 
   manifest: '/manifest.webmanifest',
 
@@ -103,7 +95,8 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: SITE_COLORS.page,
+  // Same as manifest theme_color: the sticky header is the ink band.
+  themeColor: SITE_COLORS.ink.DEFAULT,
   width: 'device-width',
   initialScale: 1,
 };

@@ -6,7 +6,8 @@ export default function robots(): MetadataRoute.Robots {
     rules: {
       userAgent: '*',
       allow: '/',
-      disallow: ['/api/', '/_next/', '/private/', '/admin/', '/devuser/'],
+      // /_next/ stays crawlable: Googlebot needs the JS and CSS to render pages.
+      disallow: ['/api/', '/private/', '/admin/', '/devuser/'],
     },
     sitemap: `${CANONICAL_SITE_URL}/sitemap.xml`,
   };

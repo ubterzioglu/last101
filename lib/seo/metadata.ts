@@ -10,6 +10,29 @@ import {
 } from '@/lib/utils/constants';
 
 /**
+ * Robots directives. The object form keeps the googleBot preview directives
+ * from the root layout; a plain 'index, follow' string would replace them and
+ * drop max-image-preview:large.
+ */
+export const INDEX_ROBOTS = {
+  index: true,
+  follow: true,
+  googleBot: {
+    index: true,
+    follow: true,
+    'max-image-preview': 'large',
+    'max-snippet': -1,
+    'max-video-preview': -1,
+  },
+} as const satisfies NonNullable<Metadata['robots']>;
+
+export const NOINDEX_ROBOTS = {
+  index: false,
+  follow: false,
+  googleBot: { index: false, follow: false },
+} as const satisfies NonNullable<Metadata['robots']>;
+
+/**
  * Create metadata for a page
  */
 export function createMetadata(options: {
@@ -68,7 +91,7 @@ export function createMetadata(options: {
       description,
       images: [imageUrl],
     },
-    robots: noIndex ? 'noindex, nofollow' : 'index, follow',
+    robots: noIndex ? NOINDEX_ROBOTS : INDEX_ROBOTS,
   };
 }
 
