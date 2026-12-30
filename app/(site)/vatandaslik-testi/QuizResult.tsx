@@ -23,7 +23,7 @@ export function QuizResult({ total, dogruSayisi, aktifMod, onReset }: QuizResult
       </h2>
       <p className="mt-2 leading-relaxed text-muted">
         Toplam <span className="font-bold text-ink">{total}</span> sorudan{' '}
-        <span className="font-bold text-alm-green-ink">{dogruSayisi}</span> tanesini doğru cevapladınız.
+        <span className="font-bold text-alm-green-ink">{dogruSayisi}</span> tanesini doğru cevapladın.
       </p>
 
       <MetricGrid className="mt-5 grid-cols-2">
@@ -44,8 +44,8 @@ export function QuizResult({ total, dogruSayisi, aktifMod, onReset }: QuizResult
             className={cn('mt-0.5 h-4 w-4 shrink-0', gecti ? 'text-alm-green-ink' : 'text-alm-red-ink')}
           />
           {gecti
-            ? 'Tebrikler! Sınavı geçtiniz!'
-            : 'Maalesef sınavı geçemediniz. En az 17 doğru cevap gerekiyor.'}
+            ? 'Tebrikler, sınavı geçtin.'
+            : 'Bu sefer olmadı: geçmek için en az 17 doğru cevap gerekiyor.'}
         </div>
       )}
 

@@ -1,7 +1,6 @@
 'use client';
 
 import { useState, useMemo } from 'react';
-import { ArrowLeft } from 'lucide-react';
 import { INSURANCE_TYPES, QUESTIONS } from './data';
 import { ClassifiedResult } from './types';
 import { SigortaResults } from './SigortaResults';
@@ -10,15 +9,49 @@ import { ToolPanel } from '@/components/tools/ToolPanel';
 import { ToolProgress } from '@/components/tools/ToolProgress';
 import { ToolQuestionCard } from '@/components/tools/ToolQuestionCard';
 import { ToolOption } from '@/components/tools/ToolOption';
+import {
+  ToolBackButton,
+  ToolGatePanel,
+  useSessionState,
+  useStepFocus,
+  useToolGate,
+} from '@/components/tools/questionnaire-gate';
+
+const TOOL_SLUG = 'sigorta-secim';
+const TOOL_PATH = '/sigorta-secim';
+
+interface SigortaFlow {
+  currentQuestion: number;
+  answers: Record<string, string>;
+  showResult: boolean;
+}
+
+const initialFlow = (): SigortaFlow => ({ currentQuestion: 0, answers: {}, showResult: false });
+
+function isSigortaFlow(value: unknown): value is SigortaFlow {
+  if (typeof value !== 'object' || value === null) return false;
+  const flow = value as Partial<SigortaFlow>;
+  return (
+    typeof flow.currentQuestion === 'number' &&
+    Number.isInteger(flow.currentQuestion) &&
+    flow.currentQuestion >= 0 &&
+    flow.currentQuestion < QUESTIONS.length &&
+    typeof flow.answers === 'object' &&
+    flow.answers !== null &&
+    typeof flow.showResult === 'boolean'
+  );
+}
 
 export default function SigortaClient() {
-  const [currentQuestion, setCurrentQuestion] = useState(0);
-  const [answers, setAnswers] = useState<Record<string, string>>({});
-  const [showResult, setShowResult] = useState(false);
+  const [flow, setFlow] = useSessionState<SigortaFlow>(TOOL_SLUG, initialFlow, isSigortaFlow);
+  const { currentQuestion, answers, showResult } = flow;
   const [copied, setCopied] = useState(false);
 
   const question = QUESTIONS[currentQuestion];
   const totalQuestions = QUESTIONS.length;
+  const answeredCount = showResult ? totalQuestions : currentQuestion;
+  const gate = useToolGate({ tool: TOOL_SLUG, answeredCount, finished: showResult });
+  const { focusRef, requestFocus } = useStepFocus(`${currentQuestion}|${showResult}|${gate}`);
 
   // Skorları hesapla
   const scores = useMemo(() => {
@@ -80,25 +113,30 @@ export default function SigortaClient() {
 
   const handleAnswer = (optionKey: string) => {
     const newAnswers = { ...answers, [question.id]: optionKey };
-    setAnswers(newAnswers);
-
-    if (currentQuestion < totalQuestions - 1) {
-      setCurrentQuestion(prev => prev + 1);
-    } else {
-      setShowResult(true);
-    }
+    const isLast = currentQuestion >= totalQuestions - 1;
+    requestFocus();
+    setFlow({
+      answers: newAnswers,
+      currentQuestion: isLast ? currentQuestion : currentQuestion + 1,
+      showResult: isLast,
+    });
   };
 
   const handleBack = () => {
+    if (showResult) {
+      requestFocus();
+      setFlow({ ...flow, showResult: false });
+      return;
+    }
     if (currentQuestion > 0) {
-      setCurrentQuestion(prev => prev - 1);
+      requestFocus();
+      setFlow({ ...flow, currentQuestion: currentQuestion - 1 });
     }
   };
 
   const handleReset = () => {
-    setCurrentQuestion(0);
-    setAnswers({});
-    setShowResult(false);
+    requestFocus();
+    setFlow(initialFlow());
     setCopied(false);
   };
 
@@ -115,7 +153,7 @@ export default function SigortaClient() {
 
   const buildCopyText = () => {
     const lines: string[] = [];
-    lines.push('almanya101 — Sigorta Prioritizer Sonuç');
+    lines.push('almanya101: Sigorta önceliklendirme sonucu');
     lines.push('--------------------------------------');
     lines.push('YÜKSEK ÖNCELİKLİ:');
     classified.must.forEach(x => lines.push(`- ${x.title} (Skor: ${x.score})`));
@@ -135,20 +173,44 @@ export default function SigortaClient() {
       if (q.type === 'single') {
         label = q.options?.find(o => o.key === a)?.label || a;
       }
-      lines.push(`- ${q.title} → ${label}`);
+      lines.push(`- ${q.title}: ${label}`);
     }
     return lines.join('\n');
   };
 
-  if (showResult) {
-    return <SigortaResults classified={classified} copied={copied} onReset={handleReset} onCopy={handleCopy} />;
+  if (showResult && gate === 'open') {
+    return (
+      <SigortaResults
+        classified={classified}
+        copied={copied}
+        onReset={handleReset}
+        onCopy={handleCopy}
+        focusRef={focusRef}
+      />
+    );
+  }
+
+  if (gate !== 'open') {
+    return (
+      <ToolPanel>
+        <ToolProgress current={currentQuestion + 1} total={totalQuestions} onReset={handleReset} />
+        <ToolGatePanel
+          tool={TOOL_SLUG}
+          toolPath={TOOL_PATH}
+          answeredCount={answeredCount}
+          state={gate}
+          focusRef={focusRef}
+          onBack={handleBack}
+        />
+      </ToolPanel>
+    );
   }
 
   return (
     <ToolPanel>
       <ToolProgress current={currentQuestion + 1} total={totalQuestions} onReset={handleReset} />
 
-      <ToolQuestionCard title={question.title} description={question.desc}>
+      <ToolQuestionCard title={question.title} titleRef={focusRef} description={question.desc}>
         <div className="space-y-2">
           {question.type === 'yesno' && (['yes', 'no'] as const).map((key) => (
             <ToolOption
@@ -174,15 +236,9 @@ export default function SigortaClient() {
         </div>
 
         <div className="mt-5 flex items-center justify-between gap-3 border-t border-line pt-4">
-          <button
-            type="button"
-            onClick={handleBack}
-            disabled={currentQuestion === 0}
-            className="-ml-2 inline-flex min-h-[44px] items-center gap-1.5 rounded-btn px-2 text-sm font-semibold text-ink transition-colors hover:text-brand-700 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:text-ink"
-          >
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          <ToolBackButton onClick={handleBack} disabled={currentQuestion === 0}>
             Geri
-          </button>
+          </ToolBackButton>
           <span className="text-xs text-muted">Seçince otomatik ilerler</span>
         </div>
       </ToolQuestionCard>

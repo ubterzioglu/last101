@@ -10,6 +10,8 @@ interface ToolQuestionCardProps {
   testId?: string;
   /** `data-pw` on the title. */
   titleTestId?: string;
+  /** Focus target for the step (the heading gets tabIndex -1). */
+  titleRef?: (node: HTMLElement | null) => void;
   className?: string;
 }
 
@@ -21,6 +23,7 @@ export function ToolQuestionCard({
   children,
   testId = 'tool-question-card',
   titleTestId,
+  titleRef,
   className,
 }: ToolQuestionCardProps) {
   return (
@@ -34,7 +37,9 @@ export function ToolQuestionCard({
         </span>
       )}
       <h2
-        className="text-[clamp(1.25rem,2vw,1.5rem)] font-extrabold leading-snug tracking-[-0.02em] text-ink"
+        ref={titleRef}
+        tabIndex={titleRef ? -1 : undefined}
+        className="text-[clamp(1.25rem,2vw,1.5rem)] font-extrabold leading-snug tracking-[-0.02em] text-ink focus:outline-none"
         data-pw={titleTestId}
       >
         {title}

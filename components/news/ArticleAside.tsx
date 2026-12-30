@@ -81,7 +81,7 @@ export function AsideCommunityCard() {
     <div className="rounded-card bg-band p-5">
       <Eyebrow>Topluluk</Eyebrow>
       <p className="mt-3 text-[19px] font-extrabold leading-snug tracking-[-0.02em] text-ink">
-        Türk topluluğuna dahil olun.
+        Türk topluluğuna katıl.
       </p>
       <ArrowLink href="/topluluk" className="mt-1">
         Topluluğa Katıl

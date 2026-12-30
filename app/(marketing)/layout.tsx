@@ -1,5 +1,3 @@
-import { Breadcrumb } from '@/components/layout/Breadcrumb';
-
 interface MarketingLayoutProps {
   children: React.ReactNode;
 }

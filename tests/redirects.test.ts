@@ -77,6 +77,19 @@ describe('legacy blog redirects', () => {
   });
 });
 
+describe('retired public URLs', () => {
+  it('sends the deleted static rehber/article copies to the live hubs', () => {
+    expect(find('/rehber-old/:path*')).toMatchObject({ destination: '/hizmet-rehberi', permanent: true });
+    expect(find('/article-old/:path*')).toMatchObject({ destination: '/blog', permanent: true });
+    expect(sourceToRegExp('/rehber-old/:path*').test('/rehber-old/ua.html')).toBe(true);
+    expect(sourceToRegExp('/article-old/:path*').test('/article-old/article.html')).toBe(true);
+  });
+
+  it('merges the duplicate /yeniarachub tool hub into /almanya-araclari', () => {
+    expect(find('/yeniarachub')).toMatchObject({ destination: '/almanya-araclari', permanent: true });
+  });
+});
+
 describe('redirect table integrity', () => {
   it('marks every rule permanent', () => {
     expect(rules.every((rule) => rule.permanent)).toBe(true);

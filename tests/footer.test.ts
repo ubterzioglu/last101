@@ -8,8 +8,9 @@ import { Footer } from '@/components/layout/Footer';
 const legalLinks = [
   ['/hakkimizda', 'Hakkımızda'],
   ['/blog', 'Blog'],
+  ['/yayin-ilkeleri', 'Yayın İlkeleri'],
   ['/iletisim', 'İletişim'],
-  ['/kariyer', 'Kariyer'],
+  ['/ekibimize-katil', 'Ekibimize Katıl'],
   ['/gizlilik-politikasi', 'Gizlilik Politikası'],
   ['/kullanim-sartlari', 'Kullanım Şartları'],
   ['/kvkk-gdpr-ccpa', 'KVKK / GDPR / CCPA'],
@@ -38,7 +39,7 @@ describe('Footer', () => {
     const { $ } = renderFooter();
 
     expect($('footer')).toHaveLength(1);
-    expect($('footer img[alt="almanya101"]').attr('src')).toContain('almanya101header.png');
+    expect($('footer img[alt="almanya101"]').attr('src')).toBe('/images/brand/almanya101-wordmark-v1.webp');
     expect($('footer').text()).toContain('yalnız değilsin! almanya101 seninle!');
   });
 
@@ -50,6 +51,14 @@ describe('Footer', () => {
       expect(link, href).toHaveLength(1);
       expect(link.text()).toBe(label);
     }
+  });
+
+  it('leaves out sections without content', () => {
+    const html = renderToStaticMarkup(createElement(Footer, { hiddenHrefs: ['/blog'] }));
+    const $ = load(html);
+
+    expect($('footer a[href="/blog"]')).toHaveLength(0);
+    expect($('footer a[href="/kariyer"]').text()).toBe('Kariyer Rehberi');
   });
 
   it('offers the cookie preferences button next to the legal links', () => {

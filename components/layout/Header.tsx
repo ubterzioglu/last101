@@ -1,18 +1,20 @@
 'use client';
 
-import Image from 'next/image';
 import Link from 'next/link';
 import { useCallback, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { Menu } from 'lucide-react';
 import { WhatsAppIcon } from '@/components/icons/ContactIcons';
 import { HEADER_DRAWER_ID, HeaderDrawer } from '@/components/layout/HeaderDrawer';
+import { BrandLogo } from '@/components/site/BrandLogo';
 import { Button } from '@/components/ui/Button';
 import { Container } from '@/components/ui/Container';
 import { CONTACT_CHANNELS } from '@/constants/contact-channels';
-import { HEADER_PRIMARY_LINKS } from '@/constants/navigation';
+import { HEADER_PRIMARY_LINKS, withoutHidden } from '@/constants/navigation';
 import { useAuthUser } from '@/hooks/useAuthUser';
+import { cn } from '@/lib/utils/cn';
 import { SITE_NAME } from '@/lib/utils/constants';
+import { REGISTER_HREF } from '@/lib/utils/safe-next';
 
 const WHATSAPP_HREF =
   CONTACT_CHANNELS.find((channel) => channel.id === 'whatsapp')?.href ?? '/iletisim';
@@ -28,10 +30,15 @@ function isActivePath(pathname: string | null, href: string): boolean {
   return pathname === href || Boolean(pathname?.startsWith(`${href}/`));
 }
 
-export function Header() {
+interface HeaderProps {
+  /** Sections without content (empty blog/rehber), left out of the menus. */
+  hiddenHrefs?: readonly string[];
+}
+
+export function Header({ hiddenHrefs = [] }: HeaderProps) {
   const router = useRouter();
   const pathname = usePathname();
-  const { status, signOut } = useAuthUser();
+  const { status, signOut } = useAuthUser(pathname);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [drawerPathname, setDrawerPathname] = useState(pathname);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
@@ -57,19 +64,12 @@ export function Header() {
       <header className="sticky top-0 z-50 h-20 border-b border-ink-soft bg-ink text-white [&_*:focus-visible]:!outline-brand-500">
         <Container className="flex h-full items-center justify-between gap-6">
           <Link href="/" className="shrink-0">
-            <Image
-              src="/yeniherologo.png"
-              alt={SITE_NAME}
-              width={1160}
-              height={400}
-              priority
-              className="h-14 w-auto"
-            />
+            <BrandLogo variant="lockup" alt={SITE_NAME} eager imgClassName="h-14 w-auto" />
           </Link>
 
           <nav aria-label="Ana menü" className="hidden lg:block">
             <ul className="flex items-center gap-4 xl:gap-7">
-              {HEADER_PRIMARY_LINKS.map(({ href, label }) => (
+              {withoutHidden(HEADER_PRIMARY_LINKS, hiddenHrefs).map(({ href, label }) => (
                 <li key={href}>
                   <Link
                     href={href}
@@ -84,6 +84,7 @@ export function Header() {
           </nav>
 
           <div className="flex items-center gap-4 xl:gap-5">
+            {/* The auth slot keeps its width while the session is checked, so nothing jumps or flashes. */}
             <a
               href={WHATSAPP_HREF}
               target="_blank"
@@ -97,20 +98,34 @@ export function Header() {
               <span className="sr-only xl:not-sr-only">WhatsApp</span>
             </a>
 
-            {isAuthed ? (
-              <button type="button" onClick={handleSignOut} aria-label="Çıkış yap" className={TEXT_ACTION}>
-                Çıkış
-              </button>
-            ) : (
-              <>
-                <Link href="/giris" className={TEXT_ACTION}>
-                  Giriş yap
-                </Link>
-                <Button href="/giris" size="sm" arrow className="hidden lg:inline-flex">
-                  Üye Ol
-                </Button>
-              </>
-            )}
+            <div
+              className={cn(
+                'hidden items-center justify-end gap-4 lg:flex lg:min-w-[12.5rem] xl:gap-5',
+                status === 'loading' && 'invisible'
+              )}
+              aria-hidden={status === 'loading' ? true : undefined}
+            >
+              {isAuthed ? (
+                <button type="button" onClick={handleSignOut} aria-label="Çıkış yap" className={TEXT_ACTION}>
+                  Çıkış
+                </button>
+              ) : (
+                <>
+                  <Link href="/giris" className={TEXT_ACTION} tabIndex={status === 'loading' ? -1 : undefined}>
+                    Giriş yap
+                  </Link>
+                  <Button
+                    href={REGISTER_HREF}
+                    size="sm"
+                    arrow
+                    className="inline-flex"
+                    tabIndex={status === 'loading' ? -1 : undefined}
+                  >
+                    Üye Ol
+                  </Button>
+                </>
+              )}
+            </div>
 
             <button
               ref={menuButtonRef}
@@ -136,6 +151,7 @@ export function Header() {
           onClose={closeDrawer}
           onSignOut={handleSignOut}
           returnFocusRef={menuButtonRef}
+          hiddenHrefs={hiddenHrefs}
         />
       )}
     </>

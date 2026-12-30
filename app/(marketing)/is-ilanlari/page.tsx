@@ -1,42 +1,42 @@
 import { MapPin } from 'lucide-react';
 import { createMetadata } from '@/lib/seo/metadata';
 import { RecruitmentAgencies } from '@/components/sections/RecruitmentAgencies';
+import { countByAgencyCategory, type DirectoryAgency } from '@/components/sections/agency-directory';
 import { PageHead } from '@/components/site/PageHead';
 import { PhotoCard } from '@/components/site/PhotoCard';
 import { Container } from '@/components/ui/Container';
 import { RECRUITMENT_AGENCIES } from '@/constants/recruitment-agencies';
-import type { RecruitmentAgency } from '@/types';
 
 export const metadata = createMetadata({
-  title: 'İş Bulma Ajansları ve Kariyer Platformları',
+  title: "Almanya'da İşe Alım Firmaları ve Kariyer Platformları",
   description:
-    'Almanya\'daki iş bulma ajansları, İngilizce işe alan şirketler ve kariyer platformlarının kapsamlı listesi. İş arama süreciniz için doğru ajansı bulun.',
+    "Almanya'daki işe alım ajansları, İngilizce işe alan şirketler ve kariyer platformları: kategoriye göre filtrele, ara ve doğrudan siteye git.",
   path: '/is-ilanlari',
 });
 
-function countCategory(agencies: RecruitmentAgency[], category: string): string {
-  return String(agencies.filter((agency) => agency.category === category).length);
-}
+// Only the fields the cards and filters use reach the client; ids stay stable by list order.
+const AGENCIES: DirectoryAgency[] = RECRUITMENT_AGENCIES.map((agency, index) => ({
+  id: String(index + 1),
+  name: agency.name,
+  url: agency.url,
+  description: agency.description,
+  category: agency.category ?? '',
+  subCategory: agency.subCategory ?? '',
+}));
 
 export default function IsIlanlariPage() {
-  // Convert agencies data to proper format
-  const agencies: RecruitmentAgency[] = RECRUITMENT_AGENCIES.map((agency, index) => ({
-    ...agency,
-    id: (index + 1).toString(),
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-  }));
+  const agencies = AGENCIES;
 
   return (
     <>
       <PageHead
         eyebrow="İşe Alım Firmaları"
         title="Almanya'daki İş Bulma Ajansları ve Şirketler"
-        description="Almanya'da faaliyet gösteren işe alım ajansları, kafa avcıları ve personel şirketlerinin kapsamlı listesi. Kariyer veya işe alım ihtiyaçlarınız için doğru ajansı bulun."
+        description="Almanya'da faaliyet gösteren işe alım ajansları, İngilizce çalışılabilen şirketler ve kariyer platformları. Kategoriye göre filtrele, ara ve doğrudan siteye git."
         stats={[
-          { value: countCategory(agencies, 'İş Bulma Ajansları'), label: 'İş Bulma Ajansı' },
-          { value: countCategory(agencies, 'İngilizce İşe Alan Şirketler'), label: 'İngilizce İşe Alan Şirket' },
-          { value: countCategory(agencies, 'İş ve Kariyer Platformları'), label: 'İş ve Kariyer Platformu' },
+          { value: String(countByAgencyCategory(agencies, 'İş Bulma Ajansları')), label: 'İş Bulma Ajansı' },
+          { value: String(countByAgencyCategory(agencies, 'İngilizce İşe Alan Şirketler')), label: 'İngilizce İşe Alan Şirket' },
+          { value: String(countByAgencyCategory(agencies, 'İş ve Kariyer Platformları')), label: 'İş ve Kariyer Platformu' },
         ]}
         media={
           <PhotoCard

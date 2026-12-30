@@ -1,7 +1,8 @@
 import { getPublishedNewsArticles } from '@/lib/public-news';
 import { CANONICAL_SITE_URL, DEFAULT_META_DESCRIPTION, SEO_SITE_NAME } from '@/lib/utils/constants';
 
-export const revalidate = 1800;
+// Same window as the news pages; news writes also call revalidatePath('/feed.xml').
+export const revalidate = 300;
 
 const FEED_LIMIT = 30;
 
@@ -59,7 +60,7 @@ ${items}
   return new Response(xml, {
     headers: {
       'Content-Type': 'application/rss+xml; charset=utf-8',
-      'Cache-Control': 'public, s-maxage=1800, stale-while-revalidate=3600',
+      'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=3600',
     },
   });
 }

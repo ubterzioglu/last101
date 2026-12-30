@@ -9,9 +9,13 @@ import { getDefaultSalaryYear } from '@/lib/salary/parameters';
 import MaasClient from './MaasClient';
 import { SITE_URL } from '@/lib/utils/constants';
 
+const TITLE = 'Almanya Maaş Hesaplayıcı';
+const DESCRIPTION =
+  "Almanya'da brüt maaşını nete, net maaşını brüte çevir. Vergi sınıfı, eyalet, çocuk ve kilise vergisine göre kesintileri kalem kalem gör.";
+
 export const metadata = createMetadata({
-  title: 'Almanya Maaş Hesaplayıcı',
-  description: 'Almanya\'da brüt maaşınızı net maaşa, net maaşınızı brüt maaşa dönüştürün. Vergi sınıfı, eyalet, çocuk durumu ve daha fazlasını hesaplayın.',
+  title: 'Almanya Maaş Hesaplayıcı: Brütten Nete, Netten Brüte',
+  description: DESCRIPTION,
   path: '/maas-hesaplama',
 });
 
@@ -19,7 +23,7 @@ const FAQ_ITEMS = [
   {
     question: 'Almanya maaş hesaplayıcı nasıl çalışır?',
     answer:
-      'Brüt maaşınızı, vergi sınıfınızı (Steuerklasse), ikamet ettiğiniz eyaleti (Bundesland), çocuk sayınızı ve kilise vergisi (Kirchensteuer) gibi bilgileri girerek hesaplayıcıya sunarsınız. Araç, Almanya\'nın yürürlükteki gelir vergisi tarifeleri ve sosyal sigorta primlerini kullanarak tahmini net maaşınızı anında hesaplar.',
+      'Brüt maaşını, vergi sınıfını (Steuerklasse), yaşadığın eyaleti (Bundesland), çocuk sayını ve kilise vergisi (Kirchensteuer) durumunu girersin. Araç, Almanya\'nın yürürlükteki gelir vergisi tarifelerini ve sosyal sigorta primlerini kullanarak tahmini net maaşını anında hesaplar. Ücretsiz üyelikle kullanılır; girdiğin bilgiler saklanmaz.',
   },
   {
     question: 'Vergi sınıfı (Steuerklasse) net maaşı nasıl etkiler?',
@@ -39,14 +43,10 @@ const FAQ_ITEMS = [
 ];
 
 const HOW_IT_WORKS = [
-  'Kullanıcı verileri saklanmaz.',
-  <span key="kv">
-    <strong>KV (Krankenkasse)</strong>: Yasal sağlık sigortası kesintisi. Standart oran %14.6&apos;dır.
-  </span>,
-  <span key="zusatz">
-    <strong>Zusatzbeitrag</strong>: Ek prim, genelde %1.6 – %2.5 arasındadır.
-  </span>,
-  'Her iki prim de çalışan ve işveren arasında yarı yarıya paylaşılır.',
+  'Brütten nete mi, netten brüte mi hesaplayacağını, aylık mı yıllık mı olduğunu seç ve tutarı gir.',
+  'Vergi sınıfını (Steuerklasse), eyaletini, yaşını, çocuk durumunu ve kilise vergisini seç.',
+  'Yasal sigortada Krankenkasse ek primini (Zusatzbeitrag) kontrol et; özel sigortadaysan aylık primini gir. Şirket aracın varsa liste fiyatını ekle.',
+  'Gelir vergisi ile sağlık, bakım, emeklilik ve işsizlik sigortası kesintilerini kalem kalem gör. Girdiğin bilgiler saklanmaz.',
 ];
 
 const WHY_TEXT =
@@ -55,7 +55,7 @@ const WHY_TEXT =
 const HERO_STATS = [
   { value: String(TAX_CLASSES.length), label: 'vergi sınıfı' },
   { value: String(STATES.length), label: 'eyalet' },
-  { value: 'Ücretsiz', label: 'üyelere açık' },
+  { value: 'Ücretsiz', label: 'üyelikle kullanılır' },
 ];
 
 export default function MaasHesaplamaPage() {
@@ -63,11 +63,7 @@ export default function MaasHesaplamaPage() {
 
   return (
     <>
-      <WebPageJsonLd
-        title="Almanya Maaş Hesaplayıcı"
-        description="Almanya'da brüt maaşınızı net maaşa, net maaşınızı brüt maaşa dönüştürün. Vergi sınıfı, eyalet, çocuk durumu ve daha fazlasını hesaplayın."
-        url={pageUrl}
-      />
+      <WebPageJsonLd title={TITLE} description={DESCRIPTION} url={pageUrl} />
       <BreadcrumbJsonLd
         items={[
           { name: 'Ana Sayfa', url: new URL('/', SITE_URL).toString() },
@@ -77,10 +73,9 @@ export default function MaasHesaplamaPage() {
       <FaqJsonLd items={FAQ_ITEMS} />
       <ToolHero
         eyebrow="Kariyer ve Gelir"
-        title="Almanya Maaş Hesaplayıcı — Brüt → Net → Brüt"
-        intro="Almanya'da brüt maaşınızı net maaşa, net maaşınızı brüt maaşa dönüştürün. Vergi sınıfı, eyalet, çocuk durumu ve daha fazlasını hesaplayın."
+        title={TITLE}
+        intro={DESCRIPTION}
         stats={HERO_STATS}
-        howItWorksTitle="Nasıl Çalışır?"
         howItWorks={HOW_IT_WORKS}
       />
       <ToolAccessGate

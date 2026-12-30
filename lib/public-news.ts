@@ -1,7 +1,8 @@
 import 'server-only';
 
-import { unstable_noStore as noStore } from 'next/cache';
+import { unstable_cache } from 'next/cache';
 import { createClient } from '@supabase/supabase-js';
+import { PUBLIC_NEWS_TAG } from '@/lib/cache/revalidate-public';
 import {
   PUBLISHABLE_NEWS_LANGUAGES,
   buildStableNewsSlug,
@@ -25,6 +26,28 @@ import { CANONICAL_SITE_URL, DEFAULT_OG_IMAGE } from '@/lib/utils/constants';
 // Yayındaki haberlerde yalnızca yayınlanabilir diller veya dili bilinmeyen (elle girilmiş) kayıtlar gösterilir.
 const PUBLIC_NEWS_LANGUAGE_FILTER = `language_code.is.null,language_code.in.(${PUBLISHABLE_NEWS_LANGUAGES.join(',')})`;
 
+/**
+ * Public news reads are cached (ISR): admin writes call revalidatePublicNews()
+ * (tag PUBLIC_NEWS_TAG), and the time-based fallback covers rows the news
+ * ingestion edge function writes directly.
+ */
+export const NEWS_REVALIDATE_SECONDS = 300;
+
+function cachedNewsRead<Args extends unknown[], Result>(
+  key: string,
+  read: (...args: Args) => Promise<Result>,
+): (...args: Args) => Promise<Result> {
+  return unstable_cache(read, ['public-news', key], {
+    tags: [PUBLIC_NEWS_TAG],
+    revalidate: NEWS_REVALIDATE_SECONDS,
+  });
+}
+
+/** List and card queries never need the article body. */
+const NEWS_LIST_SELECT =
+  'id, slug, title, category, summary, cover_image_url, cover_image_alt, cover_image_credit, source_name, source_url, source_published_at, reading_minutes, whatsapp_share_text, relevance_score, relevance_reason, published_at, created_at, updated_at, is_featured, featured_rank, show_in_carousel';
+const NEWS_ARTICLE_SELECT = `${NEWS_LIST_SELECT}, content`;
+
 interface SitemapNewsRow {
   id: string;
   slug: string | null;
@@ -40,7 +63,7 @@ interface NewsRow {
   title: string | null;
   category: string | null;
   summary: string | null;
-  content: string | null;
+  content?: string | null;
   cover_image_url: string | null;
   cover_image_alt: string | null;
   cover_image_credit: string | null;
@@ -131,15 +154,13 @@ function mapRowToArticle(row: NewsRow): PublicNewsArticle {
   };
 }
 
-async function fetchPublishedNewsRows(options?: {
+async function readPublishedNewsRows(options?: {
   limit?: number;
   cursor?: string | null;
   category?: NewsCategory | 'all';
   excludeId?: string | null;
   onlyCarousel?: boolean;
 }): Promise<PublicNewsListResponse> {
-  noStore();
-
   const supabase = createNewsReadClient();
   if (!supabase) return { items: [], nextCursor: null };
 
@@ -148,7 +169,7 @@ async function fetchPublishedNewsRows(options?: {
 
   let query = supabase
     .from('news_posts')
-    .select('id, slug, title, category, summary, content, cover_image_url, cover_image_alt, cover_image_credit, source_name, source_url, source_published_at, reading_minutes, whatsapp_share_text, relevance_score, relevance_reason, published_at, created_at, updated_at, is_featured, featured_rank, show_in_carousel')
+    .select(NEWS_LIST_SELECT)
     .eq('status', 'published')
     .or(PUBLIC_NEWS_LANGUAGE_FILTER)
     .lte('published_at', new Date().toISOString())
@@ -176,13 +197,14 @@ async function fetchPublishedNewsRows(options?: {
   };
 }
 
-export async function getFeaturedNewsArticle(): Promise<PublicNewsArticle | undefined> {
-  noStore();
+const fetchPublishedNewsRows = cachedNewsRead('rows', readPublishedNewsRows);
 
+/** Hero card of /haberler: list columns only, `content` is null. */
+export const getFeaturedNewsArticle = cachedNewsRead('featured', async (): Promise<PublicNewsArticle | undefined> => {
   const supabase = createNewsReadClient();
   if (!supabase) return undefined;
 
-  const baseSelect = 'id, slug, title, category, summary, content, cover_image_url, cover_image_alt, cover_image_credit, source_name, source_url, source_published_at, reading_minutes, whatsapp_share_text, relevance_score, relevance_reason, published_at, created_at, updated_at, is_featured, featured_rank, show_in_carousel';
+  const baseSelect = NEWS_LIST_SELECT;
 
   const featuredResult = await supabase
     .from('news_posts')
@@ -215,7 +237,7 @@ export async function getFeaturedNewsArticle(): Promise<PublicNewsArticle | unde
   }
 
   return mapRowToArticle(fallbackResult.data as NewsRow);
-}
+});
 
 export async function getPublishedNewsFeed(options?: {
   category?: NewsCategory | 'all';
@@ -259,13 +281,11 @@ export async function getPublishedNewsItems(limit = 12): Promise<Array<{
   }));
 }
 
-export async function getPublishedNewsArticleBySlug(slug: string): Promise<PublicNewsArticle | undefined> {
-  noStore();
-
+export const getPublishedNewsArticleBySlug = cachedNewsRead('article', async (slug: string): Promise<PublicNewsArticle | undefined> => {
   const supabase = createNewsReadClient();
   if (!supabase) return undefined;
 
-  const select = 'id, slug, title, category, summary, content, cover_image_url, cover_image_alt, cover_image_credit, source_name, source_url, source_published_at, reading_minutes, whatsapp_share_text, relevance_score, relevance_reason, published_at, created_at, updated_at, is_featured, featured_rank, show_in_carousel';
+  const select = NEWS_ARTICLE_SELECT;
 
   const { data, error } = await supabase
     .from('news_posts')
@@ -297,17 +317,16 @@ export async function getPublishedNewsArticleBySlug(slug: string): Promise<Publi
   }
 
   return mapRowToArticle(fallback.data as NewsRow);
-}
+});
 
-export async function getRelatedPublishedNewsArticles(currentId: string, limit = 3): Promise<PublicNewsArticle[]> {
-  noStore();
-
+/** Related cards: list columns only, `content` is null. */
+export const getRelatedPublishedNewsArticles = cachedNewsRead('related', async (currentId: string, limit: number = 3): Promise<PublicNewsArticle[]> => {
   const supabase = createNewsReadClient();
   if (!supabase) return [];
 
   const { data, error } = await supabase
     .from('news_posts')
-    .select('id, slug, title, category, summary, content, cover_image_url, cover_image_alt, cover_image_credit, source_name, source_url, source_published_at, reading_minutes, whatsapp_share_text, relevance_score, relevance_reason, published_at, created_at, updated_at, is_featured, featured_rank, show_in_carousel')
+    .select(NEWS_LIST_SELECT)
     .eq('status', 'published')
     .or(PUBLIC_NEWS_LANGUAGE_FILTER)
     .neq('id', currentId)
@@ -322,11 +341,9 @@ export async function getRelatedPublishedNewsArticles(currentId: string, limit =
   }
 
   return (Array.isArray(data) ? data : []).map((row) => mapRowToArticle(row as NewsRow));
-}
+});
 
-export async function getAllPublishedNewsEntriesForSitemap(): Promise<Array<{ slug: string; updatedAt: string }>> {
-  noStore();
-
+export const getAllPublishedNewsEntriesForSitemap = cachedNewsRead('sitemap', async (): Promise<Array<{ slug: string; updatedAt: string }>> => {
   const supabase = createNewsReadClient();
   if (!supabase) return [];
 
@@ -347,4 +364,4 @@ export async function getAllPublishedNewsEntriesForSitemap(): Promise<Array<{ sl
     slug: String(row.slug || '').trim() || buildStableNewsSlug(String(row.title || 'haber'), row.id),
     updatedAt: row.updated_at || row.published_at || row.created_at || new Date().toISOString(),
   }));
-}
+});

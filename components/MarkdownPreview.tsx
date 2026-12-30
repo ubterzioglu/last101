@@ -1,5 +1,3 @@
-'use client';
-
 import { isValidElement } from 'react';
 import type { ReactNode } from 'react';
 import ReactMarkdown from 'react-markdown';
@@ -10,6 +8,11 @@ import rehypeSanitize from 'rehype-sanitize';
 import { createHeadingIdGenerator } from '@/lib/articles/headings';
 import { cn } from '@/lib/utils/cn';
 
+/**
+ * No hooks or browser APIs: a shared component. Public article pages render it
+ * on the server (react-markdown stays out of their client bundle); the admin
+ * and author editors import it from their client components.
+ */
 export type MarkdownTone = 'dark' | 'light';
 
 interface MarkdownPreviewProps {

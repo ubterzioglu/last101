@@ -12,8 +12,8 @@ import { TEAM } from './team';
 import { TeamMemberCard } from './TeamMemberCard';
 
 export const metadata = createMetadata({
-  title: 'Hakkımızda',
-  description: 'almanya101 platformu hakkında bilgi. Misyonumuz, vizyonumuz ve değerlerimiz.',
+  title: 'Hakkımızda: almanya101 Ekibi ve Değerleri',
+  description: "almanya101'i kim hazırlıyor, neden yapıyoruz ve hangi değerlere bağlıyız: ekibimiz, gönüllü yapımız ve yayın ilkelerimiz.",
   path: '/hakkimizda',
 });
 

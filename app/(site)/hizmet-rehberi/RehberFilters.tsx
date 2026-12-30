@@ -3,7 +3,8 @@ import type { LucideIcon } from 'lucide-react';
 import { FilterPanel } from '@/components/site/FilterPanel';
 import { TONE_STYLES } from '@/components/site/tones';
 import { cn } from '@/lib/utils/cn';
-import { PROVIDER_CATEGORIES, type ProviderType, type Tag } from '@/lib/rehber/types';
+import type { Category, ProviderType } from '@/lib/rehber/types';
+import type { DirectoryCity, DirectoryTag } from './directory';
 import { providerIcon, providerTone } from './provider-display';
 
 const FIELD_CLASSES =
@@ -14,8 +15,8 @@ interface RehberFiltersProps {
   onSearchChange: (value: string) => void;
   selectedCity: string;
   onCityChange: (value: string) => void;
-  cities: string[];
-  tags: Tag[];
+  cities: DirectoryCity[];
+  tags: DirectoryTag[];
   selectedTags: string[];
   onToggleTag: (tagId: string) => void;
   hasActiveFilters: boolean;
@@ -46,10 +47,12 @@ export function RehberFilters({
             <Search aria-hidden="true" className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
             <input
               id="rehber-ara"
-              type="text"
+              type="search"
+              enterKeyHint="search"
+              autoComplete="off"
               value={searchQuery}
               onChange={(event) => onSearchChange(event.target.value)}
-              placeholder="İsim, şehir, açıklama..."
+              placeholder="İsim, uzmanlık veya adres"
               className={cn(FIELD_CLASSES, 'pl-10')}
             />
           </div>
@@ -67,8 +70,8 @@ export function RehberFilters({
           >
             <option value="">Tüm şehirler</option>
             {cities.map((city) => (
-              <option key={city} value={city}>
-                {city}
+              <option key={city.slug} value={city.slug}>
+                {city.name} ({city.count})
               </option>
             ))}
           </select>
@@ -153,14 +156,15 @@ function CategoryButton({ icon: Icon, label, description, count, selected, iconC
 }
 
 interface CategoryGridProps {
+  /** Categories that have records; empty ones are not offered. */
+  categories: readonly Category[];
   selectedCategory: ProviderType | 'all';
   onSelect: (category: ProviderType | 'all') => void;
   counts: Record<string, number>;
-  totalFallback: number;
 }
 
 /** Corteqs "Nerede desteğe ihtiyacın var?" hairline grid, used as the category filter. */
-export function CategoryGrid({ selectedCategory, onSelect, counts, totalFallback }: CategoryGridProps) {
+export function CategoryGrid({ categories, selectedCategory, onSelect, counts }: CategoryGridProps) {
   const cellClasses = 'border-b border-r border-line';
 
   return (
@@ -169,19 +173,24 @@ export function CategoryGrid({ selectedCategory, onSelect, counts, totalFallback
         <Filter aria-hidden="true" className="h-4 w-4" />
         Kategori
       </p>
-      <ul className="grid grid-cols-1 border-l border-t border-line sm:grid-cols-2 lg:grid-cols-4">
+      <ul
+        className={cn(
+          'grid grid-cols-1 border-l border-t border-line',
+          categories.length < 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2 lg:grid-cols-4'
+        )}
+      >
         <li className={cellClasses}>
           <CategoryButton
             icon={Store}
-            label="Tüm Türkler"
-            description="Hizmet ve gastronomi kayıtlarını birlikte göster"
-            count={counts.total || totalFallback || 0}
+            label="Tümü"
+            description="Bütün kategorileri birlikte göster"
+            count={counts.total ?? 0}
             selected={selectedCategory === 'all'}
             iconClassName="bg-brand-50 text-brand-700"
             onClick={() => onSelect('all')}
           />
         </li>
-        {PROVIDER_CATEGORIES.map((category) => {
+        {categories.map((category) => {
           const tone = TONE_STYLES[providerTone(category.id)];
           return (
             <li key={category.id} className={cellClasses}>

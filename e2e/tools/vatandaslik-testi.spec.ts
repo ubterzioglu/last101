@@ -81,6 +81,6 @@ test.describe('Vatandaşlık Testi', () => {
 
     // Sonuç ekranı görünmeli.
     await expect(sonuc).toBeVisible({ timeout: 10_000 });
-    await expect(page.getByText(/tanesini doğru cevapladınız/)).toBeVisible();
+    await expect(page.getByText(/tanesini doğru cevapladın\./)).toBeVisible();
   });
 });

@@ -6,7 +6,7 @@ const layoutSource = readFileSync(path.resolve(__dirname, '../app/layout.tsx'), 
 
 describe('root layout analytics wiring', () => {
   it('mounts the footer, the consent-gated analytics loader and the consent banner', () => {
-    expect(layoutSource).toContain('<Footer />');
+    expect(layoutSource).toMatch(/<Footer[\s/]/);
     expect(layoutSource).toContain('<AnalyticsScripts />');
     expect(layoutSource).toContain('<CookieConsent />');
   });

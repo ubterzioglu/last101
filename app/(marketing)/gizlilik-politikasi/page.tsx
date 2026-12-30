@@ -14,7 +14,7 @@ export default function GizlilikPolitikasiPage() {
     <LegalPage
       title="Gizlilik Politikası"
       description="Kişisel verilerinizin gizliliği bizim için önemlidir. Bu politika, almanya101’i kullanırken hangi verilerin işlendiğini ve haklarınızı açıklar."
-      lastUpdated="24 Ekim 2026"
+      lastUpdated="30 Aralık 2026"
     >
       <LegalSection heading="1. Veri Sorumlusu">
         <p>
@@ -48,10 +48,11 @@ export default function GizlilikPolitikasiPage() {
             (devuser) hesabı oluşturduğunuzda sağladığınız profil bilgileri.
           </li>
           <li>
-            <strong>Kullanım verileri:</strong> Yalnızca
-            açık izninizle yüklenen analitik araçlar (Google Analytics,
-            GoatCounter, Microsoft Clarity) aracılığıyla toplanan anonim sayfa
-            kullanımı istatistikleri. İzin vermezseniz bu veriler toplanmaz.
+            <strong>Kullanım verileri:</strong> Çerez kullanmayan
+            GoatCounter ile kişisel veri içermeyen sayfa görüntüleme sayıları;
+            yalnızca açık izninizle yüklenen Google Analytics ve Microsoft
+            Clarity aracılığıyla toplanan sayfa kullanımı istatistikleri. İzin
+            vermezseniz bu iki aracın verileri toplanmaz.
           </li>
           <li>
             <strong>Çerezler:</strong> Oturum yönetimi

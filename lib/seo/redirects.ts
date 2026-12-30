@@ -64,12 +64,24 @@ export const legacyBlogRedirects: readonly RedirectRule[] = [
   { source: `${LEGACY_BLOG_PREFIX}/:slug`, destination: `${BLOG_PREFIX}/:slug`, permanent: true },
 ];
 
+/**
+ * Retired public URLs. The old static rehber/article HTML copies (with their
+ * own GA tag and an old Supabase key) are deleted from public/; the duplicate
+ * tool hub /yeniarachub is merged into /almanya-araclari.
+ */
+export const legacyPublicRedirects: readonly RedirectRule[] = [
+  { source: '/rehber-old/:path*', destination: '/hizmet-rehberi', permanent: true },
+  { source: '/article-old/:path*', destination: '/blog', permanent: true },
+  { source: '/yeniarachub', destination: '/almanya-araclari', permanent: true },
+];
+
 /** Final, ordered redirect list (first match wins in Next.js). */
 export function buildRedirects(): RedirectRule[] {
   return [
     ...legacyBlogWwwRedirects,
     wwwRedirect,
     ...legacyBlogRedirects,
+    ...legacyPublicRedirects,
     ...devuserRedirects,
   ];
 }

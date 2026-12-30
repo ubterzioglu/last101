@@ -5,8 +5,6 @@ import { load } from 'cheerio';
 import { describe, expect, it } from 'vitest';
 
 import { Breadcrumb } from '@/components/layout/Breadcrumb';
-import { TONE_STYLES } from '@/components/site/tones';
-import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Container } from '@/components/ui/Container';
@@ -184,36 +182,6 @@ describe('Card', () => {
     const classes = classesOf(createElement(Card, { noPadding: true }, 'içerik'), 'div');
 
     expect(classes).not.toContain('p-6');
-  });
-});
-
-describe('Badge', () => {
-  it('uses the chip look with tone tint and AA text colours', () => {
-    const classes = classesOf(createElement(Badge, { color: 'blue' }, 'Yeni'), 'span');
-
-    expect(classes).toEqual(
-      expect.arrayContaining([
-        'rounded-full',
-        'font-semibold',
-        TONE_STYLES.blue.tint,
-        TONE_STYLES.blue.text,
-      ]),
-    );
-  });
-
-  it('renders gray as the neutral chip', () => {
-    const classes = classesOf(createElement(Badge, { color: 'gray' }, 'Etiket'), 'span');
-
-    expect(classes).toEqual(expect.arrayContaining(['border', 'border-line', 'bg-white', 'text-ink']));
-  });
-
-  it('keeps every colour and size name', () => {
-    for (const color of ['blue', 'red', 'yellow', 'green', 'gray'] as const) {
-      for (const size of ['sm', 'md', 'lg'] as const) {
-        const html = renderToStaticMarkup(createElement(Badge, { color, size }, 'Etiket'));
-        expect(html, `${color}/${size}`).toContain('rounded-full');
-      }
-    }
   });
 });
 

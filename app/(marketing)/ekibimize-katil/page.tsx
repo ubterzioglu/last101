@@ -13,7 +13,7 @@ import { Section } from '@/components/ui/Section';
 import { cn } from '@/lib/utils/cn';
 
 export const metadata = createMetadata({
-  title: 'Ekibimize Katıl',
+  title: 'Ekibimize Katıl: almanya101 Gönüllü Ekibi',
   description: 'almanya101 ekibine katıl. Gönüllü içerik üretimi, teknik geliştirme ve topluluk yönetimi için bize ulaş.',
   path: '/ekibimize-katil',
 });

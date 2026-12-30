@@ -4,11 +4,11 @@ import { StepList } from '@/components/site/StepList';
 const STEPS = [
   {
     title: 'Listeyi daralt',
-    description: 'Kategori, şehir ve uzmanlık seçerek sana uygun kayıtları öne çıkar.',
+    description: 'Şehir, kategori ve arama ile sana uygun kayıtları öne çıkar.',
   },
   {
     title: 'Doğrudan ulaş',
-    description: 'Kayıttaki telefon, e-posta veya web sitesi üzerinden hizmet verenle iletişime geç.',
+    description: 'Kayıttaki telefon veya web sitesi üzerinden hizmet verenle doğrudan iletişime geç.',
   },
   {
     title: 'Kapsamı netleştir',

@@ -12,8 +12,8 @@ import { SITE_URL } from '@/lib/utils/constants';
 import { cn } from '@/lib/utils/cn';
 
 export const metadata = createMetadata({
-  title: 'Almanya\'da Yaşam',
-  description: 'Almanya\'da yaşamla ilgili kapsamlı bilgi rehberi. İkamet izni, sağlık sigortası, dil öğrenimi ve daha fazlası.',
+  title: "Almanya'da Yaşam: İkamet İzni, Sağlık Sigortası ve Dil",
+  description: "Almanya'da yaşamın temel konuları: ikamet izni, sağlık sigortası, dil öğrenimi, konut, banka hesabı ve eğitim sistemi.",
   path: '/almanyada-yasam',
 });
 

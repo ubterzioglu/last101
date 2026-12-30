@@ -9,12 +9,13 @@ import { StepList } from '@/components/site/StepList';
 import { TONE_STYLES } from '@/components/site/tones';
 import { Button } from '@/components/ui/Button';
 import { Container } from '@/components/ui/Container';
-import { TOOL_CATALOG } from '@/lib/tools/catalog';
+import { FREE_QUESTION_LIMIT } from '@/lib/tools/gate';
+import { TOOL_REGISTRY } from '@/lib/tools/registry';
 import { cn } from '@/lib/utils/cn';
 import { groupToolsByCategory, type ToolHubGroup } from './tool-hub-data';
 
 interface ToolHubViewProps {
-  eyebrow: string;
+  eyebrow?: string;
   /** First h1 line; keep a trailing space so the accessible name stays one sentence. */
   title: string;
   accent: string;
@@ -28,7 +29,7 @@ const HOW_IT_WORKS = [
   },
   {
     title: 'Soruları yanıtla',
-    description: 'Her araç kısa sorularla durumunu çerçeveler. Kullanım anonimdir.',
+    description: `Soru-cevap araçlarında ilk ${FREE_QUESTION_LIMIT} soru girişsiz açık. Sonucu görmek ve hesaplayıcıları kullanmak için ücretsiz üyelik yeterli.`,
   },
   {
     title: 'Sonucuna göre ilerle',
@@ -93,9 +94,9 @@ function CategorySection({ group }: { group: ToolHubGroup }) {
   );
 }
 
-/** Shared body of /almanya-araclari and /yeniarachub: same tools, own head copy. */
+/** Body of /almanya-araclari: every tool from lib/tools/registry.ts, grouped by category. */
 export function ToolHubView({ eyebrow, title, accent, description }: ToolHubViewProps) {
-  const groups = groupToolsByCategory(TOOL_CATALOG);
+  const groups = groupToolsByCategory(TOOL_REGISTRY);
 
   return (
     <>
@@ -105,9 +106,9 @@ export function ToolHubView({ eyebrow, title, accent, description }: ToolHubView
         accent={accent}
         description={description}
         stats={[
-          { value: String(TOOL_CATALOG.length), label: 'Toplam araç' },
-          { value: String(groups.length), label: 'Kategori' },
-          { value: 'Anonim erişim', label: 'Kullanım tipi' },
+          { value: String(TOOL_REGISTRY.length), label: 'araç' },
+          { value: String(groups.length), label: 'kategori' },
+          { value: `İlk ${FREE_QUESTION_LIMIT} soru`, label: 'girişsiz açık' },
         ]}
         media={
           <PhotoCard

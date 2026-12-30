@@ -47,12 +47,12 @@ export function TransferSelector() {
     if (!results) return;
     const prefs = derivePrefs(answers);
     const lines = [
-      "almanya101 — TR ↔ DE Para Transferi Seçim Aracı Sonuç",
+      "almanya101: TR ↔ DE Para Transferi Seçim Aracı Sonucu",
       "----------------------------------------------------",
       "Önerilen 3 sistem:",
     ];
     results.forEach((s, i) => {
-      lines.push(`${i + 1}) ${s.name} — skor: ${s.score}/100`);
+      lines.push(`${i + 1}) ${s.name}: skor ${s.score}/100`);
       buildWhy(s, prefs).slice(0, 2).forEach(w => lines.push(`   - ${w}`));
     });
     lines.push("", "Not:", "- Ücret/kur/limit ve KYC koşulları sağlayıcıya göre değişir.");

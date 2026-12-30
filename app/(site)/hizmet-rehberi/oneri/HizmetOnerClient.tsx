@@ -78,7 +78,7 @@ export default function HizmetOnerClient() {
         throw new Error(payload.error || 'Öneri gönderilemedi.');
       }
 
-      setSubmitMessage(payload.message || 'Öneriniz alındı.');
+      setSubmitMessage(payload.message || 'Önerin alındı.');
       setForm(initialState);
     } catch (error) {
       setSubmitError((error as Error).message || 'Beklenmeyen bir hata oluştu.');
@@ -167,7 +167,7 @@ export default function HizmetOnerClient() {
           <textarea
             {...bind('note')}
             className={cn(inputClassName, 'h-auto min-h-32 resize-y py-3')}
-            placeholder="Bildikleriniz, neden önerdiğiniz veya adminin bilmesini istediğiniz notlar..."
+            placeholder="Bildiklerin, neden önerdiğin veya ekibin bilmesini istediğin notlar"
           />
         </Field>
 
