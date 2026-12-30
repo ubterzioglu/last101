@@ -13,8 +13,17 @@ interface HolidayRangeFormProps {
   onEndChange: (e: ChangeEvent<HTMLInputElement>) => void;
   onCalculate: () => void;
   onReset: () => void;
+  /** Earliest and latest selectable day (the years with holiday data). */
+  minDate?: string;
+  maxDate?: string;
+  /** Rendered next to the panel title (the year switch). */
+  aside?: ReactNode;
   /** Extra fields rendered above the dates (e.g. the Bundesland select). */
   children?: ReactNode;
+}
+
+function describeDay(iso: string): string {
+  return formatDateTR(parseISODate(iso));
 }
 
 function describeDate(iso: string): string {
@@ -31,11 +40,17 @@ export function HolidayRangeForm({
   onEndChange,
   onCalculate,
   onReset,
+  minDate,
+  maxDate,
+  aside,
   children,
 }: HolidayRangeFormProps) {
   return (
     <>
-      <h2 className={PANEL_TITLE_CLASS}>Tatil Aralığı</h2>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <h2 className={PANEL_TITLE_CLASS}>Tatil Aralığı</h2>
+        {aside}
+      </div>
 
       <div className={cn('grid gap-4 sm:grid-cols-2', children && 'lg:grid-cols-3')}>
         {children}
@@ -44,6 +59,8 @@ export function HolidayRangeForm({
             id={`${idPrefix}-baslangic`}
             type="date"
             value={startDate}
+            min={minDate}
+            max={maxDate}
             onChange={onStartChange}
             className={FIELD_CONTROL_CLASS}
           />
@@ -53,12 +70,19 @@ export function HolidayRangeForm({
             id={`${idPrefix}-bitis`}
             type="date"
             value={endDate}
-            min={startDate}
+            min={startDate || minDate}
+            max={maxDate}
             onChange={onEndChange}
             className={FIELD_CONTROL_CLASS}
           />
         </Field>
       </div>
+
+      {minDate && maxDate && (
+        <p className="text-sm text-muted">
+          Tatil verileri {describeDay(minDate)} ile {describeDay(maxDate)} arasını kapsar.
+        </p>
+      )}
 
       {startDate && endDate && (
         <dl className="grid gap-x-8 gap-y-1 rounded-tile border border-line bg-white p-3 text-sm sm:grid-cols-2">

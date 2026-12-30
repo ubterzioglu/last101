@@ -6,8 +6,17 @@ import { parseISODate, type CalculationResult } from '@/lib/utils/holiday-calcul
 
 type RangeCalculator = (start: Date, end: Date) => CalculationResult;
 
-/** Date-range state shared by the Turkey and Germany calculators (behaviour unchanged). */
-export function useHolidayRange(calculate: RangeCalculator) {
+interface Coverage {
+  start: string;
+  end: string;
+}
+
+/**
+ * Date-range state shared by the Turkey and Germany calculators. With `coverage`
+ * a range outside the years with holiday data is refused instead of silently
+ * counting those days as work days.
+ */
+export function useHolidayRange(calculate: RangeCalculator, coverage?: Coverage) {
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [result, setResult] = useState<CalculationResult | null>(null);
@@ -23,8 +32,13 @@ export function useHolidayRange(calculate: RangeCalculator) {
       return;
     }
 
+    if (coverage && (startDate < coverage.start || endDate > coverage.end)) {
+      alert(`Tatil verileri ${coverage.start.slice(0, 4)}–${coverage.end.slice(0, 4)} yıllarını kapsar; lütfen bu aralıkta tarih seç.`);
+      return;
+    }
+
     setResult(calculate(start, end));
-  }, [startDate, endDate, calculate]);
+  }, [startDate, endDate, calculate, coverage]);
 
   const handleReset = useCallback(() => {
     setStartDate('');

@@ -9,10 +9,14 @@ import { TONE_STYLES, type SiteTone } from '@/components/site/tones';
 import { Section } from '@/components/ui/Section';
 import { Button } from '@/components/ui/Button';
 import { cn } from '@/lib/utils/cn';
+import { HOLIDAY_YEARS } from '@/constants/holidays';
+
+// "2026 ve 2027": follows the years that have holiday data, so the copy never goes stale.
+const YEARS_TEXT = HOLIDAY_YEARS.join(' ve ');
 
 export const metadata: Metadata = createMetadata({
   title: 'Tatil Planlayıcı',
-  description: 'Almanya ve Türkiye için 2026 tatil planlayıcı. İzin günlerinizi en verimli şekilde kullanın.',
+  description: `Almanya ve Türkiye için ${YEARS_TEXT} tatil planlayıcı. İzin günlerinizi en verimli şekilde kullanın.`,
   path: '/tatil',
 });
 
@@ -43,7 +47,7 @@ const PLANNERS: PlannerCard[] = [
     href: '/tatil/turkiye',
     title: 'Türkiye',
     description:
-      'Türkiye\'nin 2026 resmî tatillerini hesaplayın. Ramazan ve Kurban Bayramları, ulusal bayramlar ve arefe günleri dahildir.',
+      `Türkiye'nin ${YEARS_TEXT} resmî tatillerini hesaplayın. Ramazan ve Kurban Bayramları, ulusal bayramlar ve arefe günleri dahildir.`,
     features: [
       { icon: Calendar, label: 'Dini ve ulusal bayramlar' },
       { icon: Calculator, label: 'Arefe (yarım gün) hesaplama' },
@@ -92,7 +96,7 @@ export default function TatilLandingPage() {
     <>
       <PageHead
         title="Tatil Planlayıcı"
-        description="2026 yılı için Almanya ve Türkiye tatil planlayıcı. İzin günlerinizi en verimli şekilde kullanın, hafta sonları ve resmî tatilleri hesaba katarak maksimum dinlenme süresi elde edin."
+        description={`${YEARS_TEXT} yılları için Almanya ve Türkiye tatil planlayıcı. İzin günlerinizi en verimli şekilde kullanın, hafta sonları ve resmî tatilleri hesaba katarak maksimum dinlenme süresi elde edin.`}
         stats={[
           { value: '2', label: 'Ülke' },
           { value: '16', label: 'Federal eyalet' },
@@ -102,7 +106,7 @@ export default function TatilLandingPage() {
             icon={CalendarDays}
             tone="orange"
             kicker="Almanya ve Türkiye"
-            title="2026 tatil planı"
+            title={`${YEARS_TEXT} tatil planı`}
             aspect="hero"
           />
         }

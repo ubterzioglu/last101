@@ -3,9 +3,11 @@
 import { ToolPanel } from '@/components/tools/ToolPanel';
 import { Button } from '@/components/ui/Button';
 import { Container } from '@/components/ui/Container';
+import { HOLIDAY_COVERAGE, type HolidayYear } from '@/constants/holidays';
 import { calculateTRRange, formatHolidayLabelTR, type HolidayHit } from '@/lib/utils/holiday-calculator';
 import { HolidayRangeForm } from './holiday-range-form';
 import { HolidayResults, type HolidayResultsCopy } from './holiday-results';
+import { HolidayYearNav } from './holiday-year-nav';
 import { useHolidayRange } from './use-holiday-range';
 
 const TR_COPY: HolidayResultsCopy = {
@@ -32,9 +34,14 @@ function renderTurkeyHoliday(hit: HolidayHit) {
   );
 }
 
+interface TurkeyHolidayToolProps {
+  /** Year shown in the year switch (list and tips follow it; the calculation covers every year). */
+  year: HolidayYear;
+}
+
 /** Interactive part of /tatil/turkiye: range form and results. */
-export function TurkeyHolidayTool() {
-  const range = useHolidayRange(calculateTRRange);
+export function TurkeyHolidayTool({ year }: TurkeyHolidayToolProps) {
+  const range = useHolidayRange(calculateTRRange, HOLIDAY_COVERAGE);
 
   return (
     <>
@@ -47,6 +54,9 @@ export function TurkeyHolidayTool() {
           onEndChange={range.handleEndChange}
           onCalculate={range.handleCalculate}
           onReset={range.handleReset}
+          minDate={HOLIDAY_COVERAGE.start}
+          maxDate={HOLIDAY_COVERAGE.end}
+          aside={<HolidayYearNav basePath="/tatil/turkiye" year={year} />}
         />
       </ToolPanel>
 
