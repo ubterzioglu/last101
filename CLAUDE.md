@@ -12,7 +12,7 @@ npm run lint     # Run ESLint (must be clean before deploy/push)
 npm run test:unit # Run Vitest unit tests
 ```
 
-Use Node.js 20 and `npm` for all package operations. Do not use `bun` or `yarn`.
+Use Node.js 24 (`.nvmrc`; `engines` allows 24-26) and `npm` for all package operations. Do not use `bun` or `yarn`.
 
 ## Project Snapshot
 
@@ -70,8 +70,8 @@ Config-driven tools render all of this through `ToolPageScaffold` + `ToolExperie
 
 - Use `DevUserShell` with `frameVariant` prop (`default`, `compact`, `wide`)
 - Typical page pattern: server `page.tsx` imports client `*Client.tsx`
-- Pages include: `cvopt`, `disad`, `discussion`, `du`, `e1`, `e1a`, `e2`, `e2a`, `gelismeler`, `list`, `news`, `profile-edit`, `promote`, `reset-password`, `summary`, `survey`, `tavla`, `typing`, `ubt`, `vct`
-- `ubt/page.tsx` redirects to `/admin`
+- Pages include: `cvopt`, `dev`, `devuserprofile`, `discussion`, `du`, `founder`, `founder-survey`, `gelismeler`, `list`, `news`, `profile-edit`, `promote`, `reset-password`, `summary`, `survey`
+- Removed pages (`ubt`, `dad`, `devuseradmin`, `disad`, `devuser`, `devuserlist`, `e1`, `e1a`, `e2`, `e2a`, `tavla`, `typing`, `vct`) 308 in one hop via `lib/seo/devuser-legacy-redirects.ts`; do not recreate them
 
 ## Admin Panel (`app/admin/`)
 

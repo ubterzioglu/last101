@@ -1,5 +1,6 @@
 import type { NextConfig } from 'next';
 import { buildRedirects } from './lib/seo/redirects';
+import { removedDevuserRedirects } from './lib/seo/devuser-legacy-redirects';
 
 const supabaseUrl = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').replace(/\/+$/, '');
 
@@ -53,7 +54,8 @@ const reportingEndpoints = 'csp-endpoint="/api/csp-report"';
 const nextConfig: NextConfig = {
   async redirects() {
     // Sıra önemli: yazi-dizisi www kuralları wwwRedirect'ten önce gelmeli (tek sıçrama).
-    return buildRedirects();
+    // Kaldırılan DevUser sayfaları ana tablodan önce gelir; eski .html adresleri de tek sıçramada biter.
+    return [...removedDevuserRedirects, ...buildRedirects()];
   },
 
   async headers() {
