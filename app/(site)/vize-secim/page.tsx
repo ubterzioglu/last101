@@ -1,6 +1,5 @@
 import { createMetadata } from '@/lib/seo/metadata';
 import { BreadcrumbJsonLd, FaqJsonLd, WebPageJsonLd } from '@/components/seo/JsonLd';
-import { ToolAccessGate } from '@/components/tools/ToolIntroPanel';
 import { ToolHero } from '@/components/tools/ToolHero';
 import { ToolInfoBand } from '@/components/tools/ToolInfoBand';
 import { ToolFaq } from '@/components/tools/ToolFaq';
@@ -9,7 +8,7 @@ import { SITE_URL } from '@/lib/utils/constants';
 
 export const metadata = createMetadata({
   title: 'Almanya Vize Seçim Aracı',
-  description: 'Hangi Almanya vizesine başvurmanız gerektiğini 10-13 soruyla öğrenin. EU Mavi Kart, Fachkräftevisa, Chancenkarte, IT Uzmanı Vizesi ve daha fazlası.',
+  description: 'Hangi Almanya vizesine başvurman gerektiğini dallanan kısa sorularla öğren: EU Mavi Kart, Fachkräftevisa, Chancenkarte, BT uzmanı vizesi ve daha fazlası.',
   path: '/vize-secim',
 });
 
@@ -17,7 +16,7 @@ const FAQ_ITEMS = [
   {
     question: 'Almanya vize seçim aracı nasıl çalışır?',
     answer:
-      '10-13 kısa soruyla mesleğinizi, eğitim durumunuzu, iş teklifinizin olup olmadığını ve maaş beklentinizi ölçer; ardından size en uygun Almanya çalışma izni veya vize türünü (EU Mavi Kart, Fachkräftevisa, Chancenkarte, IT Uzmanı Vizesi vb.) önerir. Sonuç anında görünür ve kişisel veri saklanmaz.',
+      'Dallanan kısa sorularla amacını, eğitim durumunu, iş teklifin olup olmadığını ve maaş beklentini ölçer; ardından sana en uygun Almanya çalışma izni veya vize türünü (EU Mavi Kart, Fachkräftevisa, Chancenkarte, BT uzmanı vizesi vb.) önerir. İlk 3 soru girişsiz açıktır; sonucu görmek için ücretsiz giriş yeterlidir. Yanıtların sunucumuza gönderilmez.',
   },
   {
     question: 'EU Mavi Kart (Blaue Karte EU) kimler için uygulanabilir?',
@@ -37,7 +36,7 @@ const FAQ_ITEMS = [
 ];
 
 const INTRO =
-  'Hangi Almanya vizesine başvurmanız gerektiğini 10-13 soruyla öğrenin. EU Mavi Kart, Fachkräftevisa, Chancenkarte, IT Uzmanı Vizesi ve daha fazlası.';
+  'Hangi Almanya vizesine başvurman gerektiğini dallanan kısa sorularla öğren: EU Mavi Kart, Fachkräftevisa, Chancenkarte, BT uzmanı vizesi ve daha fazlası.';
 
 const STATS = [
   { value: '8', label: 'amaç kategorisi' },
@@ -45,10 +44,10 @@ const STATS = [
 ];
 
 const HOW_IT_WORKS = [
-  'Dallanmalı sorularla profilinize en uygun vize tipini belirler.',
-  '8 amaç kategorisi, 12+ farklı vize sonucu ve adım adım rehber.',
-  'Sonuç bilgilendirme amaçlıdır; kesin karar için göçmenlik danışmanına başvurunuz.',
-  'Kaynak: 2024/2025 Almanya göçmenlik mevzuatı (AufenthG, Fachkräfteeinwanderungsgesetz).',
+  'Almanya\'ya gitme amacını seç; sonraki sorular bu seçime göre dallanır.',
+  'İlk 3 soruyu girişsiz yanıtla; devam etmek ve sonucu görmek için ücretsiz giriş yap.',
+  'Sonuçta önerilen vize türünü, temel şartları ve sonraki adımları gör.',
+  'Kesin karar için resmî kaynakları ve gerekirse bir göç danışmanını kullan (AufenthG, Fachkräfteeinwanderungsgesetz).',
 ];
 
 const WHY =
@@ -75,24 +74,9 @@ export default function VizeSecimPage() {
         title="Almanya Vize Seçim Aracı"
         intro={INTRO}
         stats={STATS}
-        howItWorksTitle="Nasıl Çalışır?"
         howItWorks={HOW_IT_WORKS}
       />
-      <ToolAccessGate
-        intro={{
-          title: 'Almanya Vize Seçim Aracı',
-          description:
-            '10-13 kısa soruyla mesleğini, eğitim durumunu, iş teklifin olup olmadığını ve maaş beklentini değerlendirir; sana en uygun Almanya çalışma izni veya vize türünü önerir.',
-          highlights: [
-            'EU Mavi Kart, Fachkräftevisa, Chancenkarte ve IT Uzmanı Vizesi gibi güncel izin türlerini karşılaştırır.',
-            'Profiline göre hangi vize yolunun gerçekçi olduğunu gerekçesiyle gösterir.',
-            'Sonuç anında görünür; kişisel veri saklanmaz, hukuki danışmanlık yerine geçmez.',
-          ],
-          toolPath: '/vize-secim',
-        }}
-      >
-        <VizeClient />
-      </ToolAccessGate>
+      <VizeClient />
       <ToolInfoBand why={WHY} />
       <ToolFaq name="vize-secim-sss" items={FAQ_ITEMS} />
     </>

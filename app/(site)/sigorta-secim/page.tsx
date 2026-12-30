@@ -1,6 +1,5 @@
 import { createMetadata } from '@/lib/seo/metadata';
 import { BreadcrumbJsonLd, FaqJsonLd, WebPageJsonLd } from '@/components/seo/JsonLd';
-import { ToolAccessGate } from '@/components/tools/ToolIntroPanel';
 import { ToolHero } from '@/components/tools/ToolHero';
 import { ToolInfoBand } from '@/components/tools/ToolInfoBand';
 import { ToolFaq } from '@/components/tools/ToolFaq';
@@ -10,7 +9,7 @@ import { SITE_URL } from '@/lib/utils/constants';
 
 export const metadata = createMetadata({
   title: 'Sigorta Seçim Aracı',
-  description: '20 soruda Almanya için sigortalarınızı önceliklendirin. Önce Al, Güçlü Öneri, Opsiyonel kategorileri.',
+  description: 'Almanya\'da hangi sigortaya önce ihtiyacın olduğunu 20 soruda öğren: yüksek öncelikli, durumuna bağlı ve opsiyonel sigortalar.',
   path: '/sigorta-secim',
 });
 
@@ -18,7 +17,7 @@ const FAQ_ITEMS = [
   {
     question: 'Almanya sigorta seçim aracı nasıl çalışır?',
     answer:
-      '20 kısa soruyla yaşam durumunuzu (medeni hal, çocuk, araba, kira vb.) ve risk önceliklerinizi ölçer; ardından her sigorta türü için "Önce Al", "Güçlü Öneri" veya "Opsiyonel" etiketiyle kişiselleştirilmiş bir öncelik listesi oluşturur. Sonuç anında görünür, kişisel veri saklanmaz ve araç tamamen ücretsizdir.',
+      '20 kısa soruyla yaşam durumunu (medeni hal, çocuk, araba, kira vb.) ve risk önceliklerini ölçer; ardından sigortaları "Yüksek öncelikli", "Durumuna bağlı" ve "Opsiyonel" olarak gruplar. İlk 3 soru girişsiz açıktır; sonucu görmek için ücretsiz giriş yeterlidir. Araç ücretsizdir ve yanıtların sunucumuza gönderilmez.',
   },
   {
     question: 'Almanya\'da zorunlu sigortalar hangileri?',
@@ -37,7 +36,7 @@ const FAQ_ITEMS = [
   },
 ];
 
-const INTRO = '20 soruda Almanya için sigortalarınızı önceliklendirin.';
+const INTRO = 'Almanya\'da hangi sigortaya önce ihtiyacın olduğunu 20 soruda öğren.';
 
 const STATS = [
   { value: String(QUESTIONS.length), label: 'soru' },
@@ -46,9 +45,10 @@ const STATS = [
 ];
 
 const HOW_IT_WORKS = [
-  'Bu araç 20 soruyla sigortalarınızı önceliklendirir.',
-  'Sonuçlar bilgilendirme amaçlıdır.',
-  'Sözleşme öncesi kapsam ve şartları kontrol edin.',
+  'Yaşam durumunla ilgili 20 kısa soruyu yanıtla; ilk 3 soru girişsiz açık.',
+  'Devam etmek ve sonucu görmek için ücretsiz giriş yap.',
+  'Sigortaları yüksek öncelikli, durumuna bağlı ve opsiyonel olarak gruplanmış gör.',
+  'Sözleşme öncesi kapsamı ve şartları sigorta sağlayıcısıyla teyit et.',
 ];
 
 const WHY =
@@ -61,7 +61,7 @@ export default function SigortaSecimPage() {
     <>
       <WebPageJsonLd
         title="Sigorta Seçim Aracı"
-        description="20 soruda Almanya için sigortalarınızı önceliklendirin. Önce Al, Güçlü Öneri, Opsiyonel kategorileri."
+        description="Almanya'da hangi sigortaya önce ihtiyacın olduğunu 20 soruda öğren: yüksek öncelikli, durumuna bağlı ve opsiyonel sigortalar."
         url={pageUrl}
       />
       <BreadcrumbJsonLd
@@ -75,24 +75,9 @@ export default function SigortaSecimPage() {
         title="Sigorta Seçim Aracı"
         intro={INTRO}
         stats={STATS}
-        howItWorksTitle="Nasıl Çalışır?"
         howItWorks={HOW_IT_WORKS}
       />
-      <ToolAccessGate
-        intro={{
-          title: 'Sigorta Seçim Aracı',
-          description:
-            '20 kısa soruyla yaşam durumunu ve risk önceliklerini ölçer; her sigorta türü için "Önce Al", "Güçlü Öneri" veya "Opsiyonel" etiketiyle kişiselleştirilmiş bir öncelik listesi oluşturur.',
-          highlights: [
-            'Medeni hal, çocuk, araba, kira ve benzeri yaşam bilgilerine göre sigortaları önceliklendirir.',
-            'Zorunlu sağlık sigortası (Krankenversicherung) ve trafik sorumluluk sigortası (Kfz-Haftpflicht) gibi yasal gereklilikleri ayrıca işaretler.',
-            'Sonuç anında görünür; tamamen ücretsiz ve bağımsızdır, belirli bir sigorta şirketini önermez.',
-          ],
-          toolPath: '/sigorta-secim',
-        }}
-      >
-        <SigortaClient />
-      </ToolAccessGate>
+      <SigortaClient />
       <ToolInfoBand why={WHY} />
       <ToolFaq name="sigorta-secim-sss" items={FAQ_ITEMS} />
     </>

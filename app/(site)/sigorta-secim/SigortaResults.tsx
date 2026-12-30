@@ -20,15 +20,21 @@ interface SigortaResultsProps {
   copied: boolean;
   onReset: () => void;
   onCopy: () => void;
+  /** Focus target after the last answer. */
+  focusRef?: (node: HTMLElement | null) => void;
 }
 
-export function SigortaResults({ classified, copied, onReset, onCopy }: SigortaResultsProps) {
+export function SigortaResults({ classified, copied, onReset, onCopy, focusRef }: SigortaResultsProps) {
   const groups = GROUPS.filter((group) => classified[group.key].length > 0);
 
   return (
     <Container className="py-10 md:py-12">
       <div className="border-b border-line pb-6">
-        <h2 className="text-[clamp(2rem,3.5vw,2.8rem)] font-extrabold leading-[1.12] tracking-[-0.04em] text-ink">
+        <h2
+          ref={focusRef}
+          tabIndex={-1}
+          className="text-[clamp(2rem,3.5vw,2.8rem)] font-extrabold leading-[1.12] tracking-[-0.04em] text-ink focus:outline-none"
+        >
           Sonuç
         </h2>
         <p className="mt-2 leading-relaxed text-muted">Cevaplarına göre sigorta önceliklendirmen</p>

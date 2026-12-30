@@ -1,7 +1,6 @@
 'use client';
 
 import { useState, useCallback, useMemo } from 'react';
-import { ArrowLeft } from 'lucide-react';
 import { PROFILES, BANKS, QUESTIONS } from './data';
 import { BankRecommendation } from './types';
 import { BankaResults } from './BankaResults';
@@ -10,15 +9,49 @@ import { ToolPanel } from '@/components/tools/ToolPanel';
 import { ToolProgress } from '@/components/tools/ToolProgress';
 import { ToolQuestionCard } from '@/components/tools/ToolQuestionCard';
 import { ToolOption } from '@/components/tools/ToolOption';
+import {
+  ToolBackButton,
+  ToolGatePanel,
+  useSessionState,
+  useStepFocus,
+  useToolGate,
+} from '@/components/tools/questionnaire-gate';
+
+const TOOL_SLUG = 'banka-secim';
+const TOOL_PATH = '/banka-secim';
+
+interface BankaFlow {
+  currentQuestion: number;
+  answers: Record<string, string>;
+  showResult: boolean;
+}
+
+const initialFlow = (): BankaFlow => ({ currentQuestion: 0, answers: {}, showResult: false });
+
+function isBankaFlow(value: unknown): value is BankaFlow {
+  if (typeof value !== 'object' || value === null) return false;
+  const flow = value as Partial<BankaFlow>;
+  return (
+    typeof flow.currentQuestion === 'number' &&
+    Number.isInteger(flow.currentQuestion) &&
+    flow.currentQuestion >= 0 &&
+    flow.currentQuestion < QUESTIONS.length &&
+    typeof flow.answers === 'object' &&
+    flow.answers !== null &&
+    typeof flow.showResult === 'boolean'
+  );
+}
 
 export default function BankaClient() {
-  const [currentQuestion, setCurrentQuestion] = useState(0);
-  const [answers, setAnswers] = useState<Record<string, string>>({});
-  const [showResult, setShowResult] = useState(false);
+  const [flow, setFlow] = useSessionState<BankaFlow>(TOOL_SLUG, initialFlow, isBankaFlow);
+  const { currentQuestion, answers, showResult } = flow;
   const [copied, setCopied] = useState(false);
 
   const question = QUESTIONS[currentQuestion];
   const totalQuestions = QUESTIONS.length;
+  const answeredCount = showResult ? totalQuestions : currentQuestion;
+  const gate = useToolGate({ tool: TOOL_SLUG, answeredCount, finished: showResult });
+  const { focusRef, requestFocus } = useStepFocus(`${currentQuestion}|${showResult}|${gate}`);
 
   // Skorları hesapla
   const scores = useMemo(() => {
@@ -109,21 +142,21 @@ export default function BankaClient() {
         volksbank: 'Kooperatif yapısı; özellikle küçük şehirlerde güçlü şube/ATM ağı. 800+ bağımsız banka, hizmet kalitesi bölgeye göre değişebilir.',
         n26: 'Nisan 2024\'te ücretsiz ETF/hisse alım-satımı başlatıldı (~1.700 Sparplan). Almanya\'da en iyi İngilizce destek; Anmeldung olmadan açılabiliyor.',
         ing: 'En kapsamlı ücretsiz ETF Sparplan seçeneklerinden biri (1.198 ETF). Aralık 2024\'te ücret koşulları sıkılaştı: aylık min €1.000 gelir zorunlu.',
-        dkb: 'Worldwide ücretsiz ATM (Aktivkunde) + yabancı para ücreti yok. Yalnızca Almanca arayüz; İngilizce destek çok sınırlı.',
+        dkb: 'Dünya genelinde ücretsiz ATM (Aktivkunde) + yabancı para ücreti yok. Yalnızca Almanca arayüz; İngilizce destek çok sınırlı.',
         traderepublic: 'Aralık 2024\'te tam ECB bankacılık lisansı + Girokonto başlatıldı. €1/işlem komisyon + ücretsiz ETF Sparplan + %2 mevduat faizi.',
-        revolut: 'Mayıs 2024\'te Alman DE IBAN alındı — artık standart Almanya bankası gibi kullanılabiliyor. 30+ para birimi + kripto tek uygulamada.',
+        revolut: 'Mayıs 2024\'te Alman DE IBAN alındı; artık standart Almanya bankası gibi kullanılabiliyor. 30+ para birimi + kripto tek uygulamada.',
         commerzbank: 'Almanya\'nın en iyi İngilizce desteği sunan geleneksel bankası. Mayıs 2025\'ten itibaren ücretsiz hesap için aylık min €700 gelir gerekli.',
         deutschebank: 'Premium segment; uluslararası tanınırlık ve wealth management altyapısı. Postbank\'ı da bünyesine aldı (BT entegrasyonu 2024\'te tamamlandı).',
-        c24: 'Check24 bünyesinde modern masrafsız hesap; Kasım 2025\'te BaFin AML denetimine tabi tutuldu — mevduatlar güvenceli, ancak göz önünde bulundurulmalı.',
+        c24: 'Check24 bünyesinde modern masrafsız hesap; Kasım 2025\'te BaFin AML denetimine tabi tutuldu; mevduatlar güvenceli, ancak göz önünde bulundurulmalı.',
         comdirect: 'Commerzbank grubu; 576 ücretsiz ETF Sparplan + güçlü broker altyapısı. 2024\'te "Pure Depot" ürünü eklendi.',
         consorsbank: 'BNP Paribas grubu; 2024-2025\'te 1.564 ETF Sparplan\'ın tamamı ücretsiz yapıldı (önceden %1,5 ücret vardı). Yatırım odaklılar için güçlü seçenek.',
         targobank: 'Ücretsiz hesap için düşük eşik: aylık min €600 maaş. Müşteri hizmetleri konusunda karışık yorumlar mevcut.',
         postbank: 'Deutsche Bank grubu; eski posta şubeleri üzerinden ~1.700 şube/hizmet noktası. BT geçişi 2024\'te tamamlandı.',
         hvb: 'UniCredit grubu; Güney Almanya\'da güçlü şube ağı. 2024-2025\'te İngilizce destek kalitesi geriledi; ücretsiz hesap için min €1.500 çeyreklik bakiye gerekli.',
-        santander: 'BestGiro koşulsuz ücretsiz (gelir şartı yok) — geleneksel bankalar arasında nadir bir avantaj. 1Plus Visa seyahat için ücretsiz worldwide ATM sunuyor.',
+        santander: 'BestGiro koşulsuz ücretsiz (gelir şartı yok), geleneksel bankalar arasında nadir bir avantaj. 1Plus Visa seyahat için dünya genelinde ücretsiz ATM sunuyor.',
         bunq: 'Anmeldung olmadan açılabilen sayılı AB bankasından biri; 90 gün içinde adres girilmesi yeterli. Tüm hesaplar ücretli: min €8,99/ay.',
         tomorrow: 'Sürdürülebilir bankacılık odaklı; Haziran 2024\'te ilk aylık kâra ulaştı. İngilizce destek mevcut. Silah, fosil yakıt ve fabrika çiftçiliği yatırımı yok.',
-        wise: 'Uluslararası transferde benchmark: orta piyasa kuru + şeffaf ücret. Belçika IBAN\'ı (DE değil) — bazı ev sahipleri/işverenler kabul etmeyebilir.',
+        wise: 'Uluslararası transferde ölçüt sayılır: orta piyasa kuru + şeffaf ücret. Belçika IBAN\'ı (DE değil); bazı ev sahipleri/işverenler kabul etmeyebilir.',
       };
       if (bankNotes[b.id]) bullets.push(bankNotes[b.id]);
 
@@ -137,25 +170,30 @@ export default function BankaClient() {
 
   const handleAnswer = (optionKey: string) => {
     const newAnswers = { ...answers, [question.id]: optionKey };
-    setAnswers(newAnswers);
-
-    if (currentQuestion < totalQuestions - 1) {
-      setCurrentQuestion(prev => prev + 1);
-    } else {
-      setShowResult(true);
-    }
+    const isLast = currentQuestion >= totalQuestions - 1;
+    requestFocus();
+    setFlow({
+      answers: newAnswers,
+      currentQuestion: isLast ? currentQuestion : currentQuestion + 1,
+      showResult: isLast,
+    });
   };
 
   const handleBack = () => {
+    if (showResult) {
+      requestFocus();
+      setFlow({ ...flow, showResult: false });
+      return;
+    }
     if (currentQuestion > 0) {
-      setCurrentQuestion(prev => prev - 1);
+      requestFocus();
+      setFlow({ ...flow, currentQuestion: currentQuestion - 1 });
     }
   };
 
   const handleReset = () => {
-    setCurrentQuestion(0);
-    setAnswers({});
-    setShowResult(false);
+    requestFocus();
+    setFlow(initialFlow());
     setCopied(false);
   };
 
@@ -171,9 +209,9 @@ export default function BankaClient() {
   };
 
   const buildCopyText = () => {
-    let out = 'almanya101.de • Banka Seçimi Sonucu\n\n';
+    let out = 'almanya101.de: Banka seçimi sonucu\n\n';
     recommendations.forEach(r => {
-      out += `#${r.rank} ${r.bank.name} (${r.bank.type}) — Skor: ${Math.round(r.bank.score)}\n`;
+      out += `#${r.rank} ${r.bank.name} (${r.bank.type}), skor: ${Math.round(r.bank.score)}\n`;
       r.bullets.slice(0, 3).forEach(b => (out += `- ${b}\n`));
       out += '\n';
     });
@@ -181,14 +219,31 @@ export default function BankaClient() {
     return out;
   };
 
-  if (showResult) {
+  if (showResult && gate === 'open') {
     return (
       <BankaResults
         recommendations={recommendations}
         copied={copied}
         onReset={handleReset}
         onCopy={handleCopy}
+        focusRef={focusRef}
       />
+    );
+  }
+
+  if (gate !== 'open') {
+    return (
+      <ToolPanel>
+        <ToolProgress current={currentQuestion + 1} total={totalQuestions} onReset={handleReset} />
+        <ToolGatePanel
+          tool={TOOL_SLUG}
+          toolPath={TOOL_PATH}
+          answeredCount={answeredCount}
+          state={gate}
+          focusRef={focusRef}
+          onBack={handleBack}
+        />
+      </ToolPanel>
     );
   }
 
@@ -196,7 +251,12 @@ export default function BankaClient() {
     <ToolPanel>
       <ToolProgress current={currentQuestion + 1} total={totalQuestions} onReset={handleReset} />
 
-      <ToolQuestionCard category={question.category} title={question.title} description={question.desc}>
+      <ToolQuestionCard
+        category={question.category}
+        title={question.title}
+        titleRef={focusRef}
+        description={question.desc}
+      >
         <div className="space-y-2">
           {question.options.map((option) => (
             <ToolOption
@@ -211,15 +271,9 @@ export default function BankaClient() {
         </div>
 
         <div className="mt-5 flex items-center justify-between gap-3 border-t border-line pt-4">
-          <button
-            type="button"
-            onClick={handleBack}
-            disabled={currentQuestion === 0}
-            className="-ml-2 inline-flex min-h-[44px] items-center gap-1.5 rounded-btn px-2 text-sm font-semibold text-ink transition-colors hover:text-brand-700 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:text-ink"
-          >
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          <ToolBackButton onClick={handleBack} disabled={currentQuestion === 0}>
             Geri
-          </button>
+          </ToolBackButton>
           <span className="text-xs text-muted">Seçince otomatik ilerler</span>
         </div>
       </ToolQuestionCard>

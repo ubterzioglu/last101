@@ -41,7 +41,9 @@ export function ToolProgress({
   return (
     <div className={cn('rounded-card border border-line bg-white px-4 py-3 md:px-5', className)}>
       <div className="mb-2.5 flex min-h-[28px] items-center justify-between gap-3">
-        <span className="text-sm font-semibold text-ink">{label ?? `Soru ${current} / ${total}`}</span>
+        <span className="text-sm font-semibold text-ink" aria-live="polite" aria-atomic="true">
+          {label ?? `Soru ${current} / ${total}`}
+        </span>
         {onReset && (
           <button
             type="button"

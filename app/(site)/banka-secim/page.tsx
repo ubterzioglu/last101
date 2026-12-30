@@ -1,6 +1,5 @@
 import { createMetadata } from '@/lib/seo/metadata';
 import { BreadcrumbJsonLd, FaqJsonLd, WebPageJsonLd } from '@/components/seo/JsonLd';
-import { ToolAccessGate } from '@/components/tools/ToolIntroPanel';
 import { ToolHero } from '@/components/tools/ToolHero';
 import { ToolInfoBand } from '@/components/tools/ToolInfoBand';
 import { ToolFaq } from '@/components/tools/ToolFaq';
@@ -10,7 +9,7 @@ import { SITE_URL } from '@/lib/utils/constants';
 
 export const metadata = createMetadata({
   title: 'Banka Seçim Aracı',
-  description: '20 soruda Almanya için en uygun bankayı bulun. Dijital banka, direkt banka, yerel banka veya yatırım odaklı seçenekler.',
+  description: 'Almanya için sana en uygun bankayı 20 soruda bul: dijital banka, direkt banka, şubeli yerel banka veya yatırım odaklı seçenekler.',
   path: '/banka-secim',
 });
 
@@ -18,7 +17,7 @@ const FAQ_ITEMS = [
   {
     question: 'Almanya banka seçim aracı nasıl çalışır?',
     answer:
-      '20 kısa soruyla bankacılık alışkanlıklarınızı (dijital kullanım, şube ihtiyacı, yatırım, ücret hassasiyeti) ölçer ve size en uygun banka türünü (dijital banka, direkt banka, yerel banka veya yatırım odaklı banka) önerir. Sonuç anında ekranda görünür ve kişisel veri istemez.',
+      '20 kısa soruyla bankacılık alışkanlıklarını (dijital kullanım, şube ihtiyacı, yatırım, ücret hassasiyeti) ölçer ve sana en uygun üç bankayı gerekçeleriyle önerir. İlk 3 soru girişsiz açıktır; sonucu görmek için ücretsiz giriş yeterlidir. Kişisel veya finansal veri istemez, yanıtların sunucumuza gönderilmez.',
   },
   {
     question: 'Almanya’da yeni gelenler için hangi banka türü uygun?',
@@ -38,7 +37,7 @@ const FAQ_ITEMS = [
 ];
 
 const INTRO =
-  '20 soruda Almanya için en uygun bankayı bulun. Dijital banka, direkt banka, yerel banka veya yatırım odaklı seçenekler.';
+  'Almanya için sana en uygun bankayı 20 soruda bul: dijital banka, direkt banka, şubeli yerel banka veya yatırım odaklı seçenekler.';
 
 const STATS = [
   { value: String(QUESTIONS.length), label: 'soru' },
@@ -47,10 +46,10 @@ const STATS = [
 ];
 
 const HOW_IT_WORKS = [
-  'Bu araç 20 soruyla size en uygun bankacılık profilini önerir.',
-  'Sonuçlar yönlendirme amaçlıdır.',
-  'Son kararınızı vermeden önce bankanın güncel şartlarını kontrol edin.',
-  'Ücretler, kart koşulları, şube erişimi ve müşteri hizmetleri bankaya göre değişebilir.',
+  'Bankacılık alışkanlıklarınla ilgili 20 kısa soruyu yanıtla; ilk 3 soru girişsiz açık.',
+  'Devam etmek ve sonucu görmek için ücretsiz giriş yap.',
+  'Sana en uygun üç bankayı uygunluk skoru ve gerekçeleriyle gör.',
+  'Karar vermeden önce ücretleri, kart koşullarını ve şube erişimini bankanın güncel şartlarından kontrol et.',
 ];
 
 const WHY =
@@ -63,7 +62,7 @@ export default function BankaSecimPage() {
     <>
       <WebPageJsonLd
         title="Banka Seçim Aracı"
-        description="20 soruda Almanya için en uygun bankayı bulun. Dijital banka, direkt banka, yerel banka veya yatırım odaklı seçenekler."
+        description="Almanya için sana en uygun bankayı 20 soruda bul: dijital banka, direkt banka, şubeli yerel banka veya yatırım odaklı seçenekler."
         url={pageUrl}
       />
       <BreadcrumbJsonLd
@@ -77,24 +76,9 @@ export default function BankaSecimPage() {
         title="Banka Seçim Aracı"
         intro={INTRO}
         stats={STATS}
-        howItWorksTitle="Nasıl Çalışır?"
         howItWorks={HOW_IT_WORKS}
       />
-      <ToolAccessGate
-        intro={{
-          title: 'Banka Seçim Aracı',
-          description:
-            '20 kısa soruyla bankacılık alışkanlıklarını ve ihtiyaçlarını ölçer; dijital banka, direkt banka, yerel banka veya yatırım odaklı banka türlerinden hangisinin sana daha uygun olduğunu gösterir.',
-          highlights: [
-            'Dijital kullanım, şube ihtiyacı, yatırım alışkanlığı ve ücret hassasiyetini birlikte değerlendirir.',
-            'Sana uygun banka türünü gerekçesiyle açıklar; belirli bir bankayı satmaz, komisyon almaz.',
-            'Sonuç anında görünür; kişisel veya finansal veri saklanmaz.',
-          ],
-          toolPath: '/banka-secim',
-        }}
-      >
-        <BankaClient />
-      </ToolAccessGate>
+      <BankaClient />
       <ToolInfoBand why={WHY} />
       <ToolFaq name="banka-secim-sss" items={FAQ_ITEMS} />
     </>

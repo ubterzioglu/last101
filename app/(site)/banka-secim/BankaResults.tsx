@@ -13,15 +13,21 @@ interface BankaResultsProps {
   copied: boolean;
   onReset: () => void;
   onCopy: () => void;
+  /** Focus target after the last answer. */
+  focusRef?: (node: HTMLElement | null) => void;
 }
 
-export function BankaResults({ recommendations, copied, onReset, onCopy }: BankaResultsProps) {
+export function BankaResults({ recommendations, copied, onReset, onCopy, focusRef }: BankaResultsProps) {
   const [primary, ...others] = recommendations;
 
   return (
     <Container className="py-10 md:py-12">
       <div className="border-b border-line pb-6">
-        <h2 className="text-[clamp(2rem,3.5vw,2.8rem)] font-extrabold leading-[1.12] tracking-[-0.04em] text-ink">
+        <h2
+          ref={focusRef}
+          tabIndex={-1}
+          className="text-[clamp(2rem,3.5vw,2.8rem)] font-extrabold leading-[1.12] tracking-[-0.04em] text-ink focus:outline-none"
+        >
           Sonuç
         </h2>
         <p className="mt-2 leading-relaxed text-muted">Cevaplarına göre en uygun bankacılık profilleri</p>
@@ -66,7 +72,7 @@ function Recommendation({ rec, label, bulletLimit }: { rec: BankRecommendation; 
     <article>
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
         <h3 className="text-[19px] font-extrabold leading-snug tracking-[-0.02em] text-ink">
-          {rec.rank} - {rec.bank.name} - {label}
+          {rec.rank}. {rec.bank.name}: {label}
         </h3>
         <p className="shrink-0 text-sm font-semibold text-ink">
           Uygunluk Skoru: <span className="text-lg font-extrabold text-brand-700">{Math.round(rec.bank.score)}</span>
