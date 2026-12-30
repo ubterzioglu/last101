@@ -266,7 +266,6 @@ const css = `
 type StatusType = 'success' | 'error' | null;
 
 interface FounderListItem {
-  id: string;
   full_name: string | null;
   project_name: string | null;
   short_description: string | null;
@@ -356,11 +355,9 @@ export function FounderClient() {
           throw new Error((payload as { error?: string }).error || 'Başvuru gönderilemedi.');
         }
 
-        const duplicate = Boolean((payload as { duplicate?: boolean }).duplicate);
         showStatus(
-          duplicate
-            ? 'Daha önce gönderdiğin kayıt güncellendi. Admin incelemesi devam ediyor.'
-            : 'Founder başvurun alındı. İnceleme sonrası survey linki admin tarafından paylaşılacak.',
+          (payload as { message?: string }).message ||
+            'Founder başvurun alındı. İnceleme sonrası survey linki admin tarafından paylaşılacak.',
           'success'
         );
         setForm(INITIAL_FORM);
@@ -504,10 +501,10 @@ export function FounderClient() {
               <div className="empty-list">Henüz founder kaydı görünmüyor.</div>
             ) : (
               <div className="list-grid">
-                {submissions.map((item) => {
+                {submissions.map((item, index) => {
                   const status = normalizeFounderStatus(item.status);
                   return (
-                    <article key={item.id} className="list-card">
+                    <article key={`${item.created_at ?? 'kayit'}-${index}`} className="list-card">
                       <div className="list-head">
                         <div>
                           <h4 className="list-title">{item.full_name || 'İsimsiz founder'}</h4>

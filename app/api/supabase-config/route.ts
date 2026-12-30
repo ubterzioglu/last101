@@ -1,53 +1,34 @@
-// Supabase Config API - Frontend'e güvenli config sunar
-import { NextRequest, NextResponse } from 'next/server';
+// Supabase Config API: tarayıcıdaki DevUser istemcisine herkese açık (anon/publishable) ayarları verir.
+// Değerler yalnızca ortam değişkenlerinden okunur; koda gömülü anahtar yoktur.
+import { NextResponse } from 'next/server';
 
-export async function GET(request: NextRequest) {
+const PUBLIC_KEY_ENV_NAMES = [
+  'NEXT_PUBLIC_SUPABASE_ANON_KEY',
+  'SUPABASE_ANON_KEY',
+  'NEXT_PUBLIC_SUPABASE_PUBLISHABLE_DEFAULT_KEY',
+  'SUPABASE_PUBLISHABLE_KEY',
+] as const;
+
+function firstEnv(names: readonly string[]): string | null {
+  for (const name of names) {
+    const value = String(process.env[name] ?? '').trim();
+    if (value) return value;
+  }
+  return null;
+}
+
+export async function GET() {
   const headers = new Headers({
     'Cache-Control': 'no-store, no-cache, must-revalidate',
     Pragma: 'no-cache',
   });
-  
-  headers.set('Access-Control-Allow-Origin', '*');
-  
-  const supabaseUrl = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
-  
-  const revokedPublicKeys = new Set([
-    'sb_publishable_vBFFGmqZ3eKr5oqm_dbfMA_5euLMj2x',
-  ]);
-  
-  const rawCandidates = [
-    process.env.SUPABASE_ANON_KEY,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
-    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_DEFAULT_KEY,
-    process.env.SUPABASE_PUBLISHABLE_KEY,
-    'sb_publishable_mqX5A9NdO66oM2GjvPJwNw_C7MhIDcI',
-  ];
-  
-  const candidateKeys = Array.from(
-    new Set(
-      rawCandidates
-        .map((key) => String(key || '').trim())
-        .filter((key) => key && !revokedPublicKeys.has(key))
-    )
-  );
-  
-  const supabaseAnonKey = candidateKeys[0] || null;
-  
+
+  const supabaseUrl = firstEnv(['NEXT_PUBLIC_SUPABASE_URL', 'SUPABASE_URL']);
+  const supabaseAnonKey = firstEnv(PUBLIC_KEY_ENV_NAMES);
+
   if (!supabaseUrl || !supabaseAnonKey) {
     return NextResponse.json({ error: 'Configuration missing' }, { status: 500, headers });
   }
-  
-  return NextResponse.json({
-    url: supabaseUrl,
-    anonKey: supabaseAnonKey,
-  }, { headers });
-}
 
-export async function OPTIONS() {
-  return NextResponse.json({}, {
-    headers: {
-      'Access-Control-Allow-Origin': '*',
-      'Access-Control-Allow-Methods': 'GET, OPTIONS',
-    },
-  });
+  return NextResponse.json({ url: supabaseUrl, anonKey: supabaseAnonKey }, { headers });
 }

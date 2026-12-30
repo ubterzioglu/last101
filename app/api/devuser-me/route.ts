@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { tryCreateServiceClient } from '@/lib/supabase/admin';
+import { stripPrivateColumns } from '@/lib/devuser/private-columns';
 
 export async function OPTIONS() {
   return new NextResponse(null, { status: 204 });
@@ -26,35 +27,26 @@ export async function GET() {
       .limit(1)
       .maybeSingle();
 
-    if (!row) {
-      // Try by email
-      const email = (user.email ?? '').toLowerCase();
-      const { data: byEmail } = await service
+    // Eski (hesapsız) kayıtlar e-posta eşleşmesiyle sahiplenilebilir; ama yalnızca e-postası
+    // doğrulanmış bir oturum ve henüz kimseye bağlanmamış bir kayıt için. Aksi halde başkasının
+    // e-postasıyla açılan bir hesap o kişinin profilini devralabilirdi.
+    const email = (user.email ?? '').toLowerCase();
+    if (!row && email && user.email_confirmed_at) {
+      const { data: claimed } = await service
         .from('devuser')
-        .select('*')
+        .update({ user_id: user.id, login_email: email })
         .eq('login_email', email)
-        .limit(1)
+        .is('user_id', null)
+        .select('*')
         .maybeSingle();
-
-      if (byEmail) {
-        // Claim the row
-        const { data: claimed } = await service
-          .from('devuser')
-          .update({ user_id: user.id, login_email: email })
-          .eq('id', byEmail.id)
-          .select('*')
-          .maybeSingle();
-        row = claimed ?? byEmail;
-      }
+      row = claimed ?? null;
     }
 
     if (!row) {
       return NextResponse.json({ error: 'Profile not found. Lütfen önce kayıt formunu doldurun.' }, { status: 404 });
     }
 
-    // Strip sensitive fields
-    const { login_pin_hash: _h, login_pin_salt: _s, ...safe } = row as Record<string, unknown>;
-    return NextResponse.json({ data: safe });
+    return NextResponse.json({ data: stripPrivateColumns(row as Record<string, unknown>) });
   } catch (err) {
     console.error('devuser-me failed:', err);
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });

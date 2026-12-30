@@ -3,6 +3,8 @@ import { computeToolScore, scoreAnswers, validateQuestionnaireAnswerValue } from
 import { TOOL_QUESTIONNAIRE_REGISTRY } from '@/lib/tools/surveys';
 import type { QuestionnaireAnswerPayload, QuestionnaireAnswerValue } from '@/lib/tools/types';
 import { tryCreateServiceClient } from '@/lib/supabase/admin';
+import { publicErrorResponse } from '@/lib/api/public-error';
+import { enforceRateLimit, PUBLIC_WRITE_LIMITS } from '@/lib/security/rate-limit';
 import { createClient } from '@/lib/supabase/server';
 
 class RequestValidationError extends Error {}
@@ -66,6 +68,9 @@ function parseAnswers(
 }
 
 export async function POST(request: NextRequest) {
+  const limited = await enforceRateLimit(request.headers, PUBLIC_WRITE_LIMITS.questionnaireSubmit);
+  if (limited) return limited;
+
   const supabase = tryCreateServiceClient();
   if (!supabase) {
     return NextResponse.json({ error: 'Service not configured' }, { status: 503 });
@@ -154,9 +159,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: error.message }, { status: 400 });
     }
 
-    console.error('tool-questionnaires POST failed:', error);
-    const message = error instanceof Error ? error.message : 'Internal server error';
-    return NextResponse.json({ error: message }, { status: 500 });
+    return publicErrorResponse('tool-questionnaires POST', error, { message: 'Cevapların kaydedilemedi.' });
   }
 }
 

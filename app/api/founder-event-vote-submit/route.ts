@@ -1,12 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { isUuid, sanitizeText, sanitizeUuidArray } from '@/lib/founder';
 import { tryCreateServiceClient } from '@/lib/supabase/admin';
+import { publicErrorResponse } from '@/lib/api/public-error';
+import { verifyFounderVoteToken } from '@/lib/security/founder-token';
+import { enforceRateLimit, PUBLIC_WRITE_LIMITS } from '@/lib/security/rate-limit';
 
 export async function OPTIONS() {
   return new NextResponse(null, { status: 204 });
 }
 
 export async function POST(request: NextRequest) {
+  const limited = await enforceRateLimit(request.headers, PUBLIC_WRITE_LIMITS.founderVote);
+  if (limited) return limited;
+
   const supabase = tryCreateServiceClient();
   if (!supabase) {
     return NextResponse.json({ error: 'Service not configured' }, { status: 503 });
@@ -25,6 +31,13 @@ export async function POST(request: NextRequest) {
 
   if (!isUuid(founderSubmissionId)) {
     return NextResponse.json({ error: 'Geçersiz founder kaydı.' }, { status: 400 });
+  }
+  // Oy linki admin panelinden imzalı token ile gönderilir; yalnızca id bilmek yetmez.
+  if (!verifyFounderVoteToken(founderSubmissionId, body.token)) {
+    return NextResponse.json(
+      { error: 'Bu anket linki geçersiz. Lütfen sana gönderilen güncel linki kullan.' },
+      { status: 403 }
+    );
   }
   if (selectedSlotIds.length === 0) {
     return NextResponse.json({ error: 'En az bir tarih seçmelisiniz.' }, { status: 400 });
@@ -85,7 +98,6 @@ export async function POST(request: NextRequest) {
       updated_at: data?.updated_at ?? now,
     });
   } catch (error) {
-    console.error('founder-event-vote-submit POST failed:', error);
-    return NextResponse.json({ error: (error as Error)?.message || 'Oy kaydı yapılamadı.' }, { status: 500 });
+    return publicErrorResponse('founder-event-vote-submit POST', error, { message: 'Oy kaydı yapılamadı.' });
   }
 }

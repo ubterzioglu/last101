@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { tryCreateServiceClient } from '@/lib/supabase/admin';
+import { publicErrorResponse } from '@/lib/api/public-error';
+import { enforceRateLimit, PUBLIC_WRITE_LIMITS } from '@/lib/security/rate-limit';
 
 const ALLOWED_TYPES = new Set([
   'doctor',
@@ -26,15 +28,23 @@ function normalizeType(value: unknown) {
   return ALLOWED_TYPES.has(safe) ? safe : '';
 }
 
+/** Yalnızca http(s) adresleri kabul edilir; javascript:, data: vb. şemalar boş döner. */
 function normalizeUrl(value: unknown) {
   const raw = truncate(value, 400);
   if (!raw) return '';
-  if (/^https?:\/\//i.test(raw)) return raw;
-  if (/^www\./i.test(raw)) return `https://${raw}`;
-  return raw;
+  const candidate = /^www\./i.test(raw) ? `https://${raw}` : raw;
+  try {
+    const url = new URL(candidate);
+    return url.protocol === 'https:' || url.protocol === 'http:' ? url.toString() : '';
+  } catch {
+    return '';
+  }
 }
 
 export async function POST(request: NextRequest) {
+  const limited = await enforceRateLimit(request.headers, PUBLIC_WRITE_LIMITS.providerSubmit);
+  if (limited) return limited;
+
   const supabase = tryCreateServiceClient();
   if (!supabase) {
     return NextResponse.json({ error: 'Service not configured' }, { status: 503 });
@@ -79,9 +89,7 @@ export async function POST(request: NextRequest) {
       message: 'Öneriniz alındı. Admin onayından sonra yayına alınacak.',
     });
   } catch (error) {
-    console.error('provider-submissions POST failed:', error);
-    const message = error instanceof Error ? error.message : 'Internal server error';
-    return NextResponse.json({ error: message }, { status: 500 });
+    return publicErrorResponse('provider-submissions POST', error, { message: 'Öneri gönderilemedi.' });
   }
 }
 

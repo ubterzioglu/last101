@@ -1,10 +1,10 @@
-import { createClient } from '@supabase/supabase-js';
 import { NextRequest, NextResponse } from 'next/server';
+import { tryCreateServiceClient } from '@/lib/supabase/admin';
+import { enforceRateLimit, PUBLIC_WRITE_LIMITS } from '@/lib/security/rate-limit';
 
-// Herkese açık rapor formu anon key ile yazar (RLS: "Anyone can insert"). Client istek anında
-// oluşturulur; env eksikse modül yüklenirken çökmek (ve build'i kırmak) yerine 503 döner.
-// Anon rol tabloyu okuyamaz (raporlar yalnızca admin/service role'e açık); bu yüzden insert sonrası
-// select yapılmaz.
+// Herkese açık rapor formu sunucuda service role ile yazar; hız sınırı burada uygulanır.
+// Anon rolün tabloya doğrudan insert izni deploy sonrası kapatılır
+// (supabase/migrations/20261230113000_post_deploy_close_broken_link_anon_insert.sql).
 
 const MAX_AGENCY_ID_LENGTH = 100;
 const MAX_AGENCY_NAME_LENGTH = 200;
@@ -16,15 +16,11 @@ function readText(value: unknown, maxLength: number): string | null {
   return text && text.length <= maxLength ? text : null;
 }
 
-function createAnonClient() {
-  const url = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const anonKey = process.env.SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !anonKey) return null;
-  return createClient(url, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
-}
-
 export async function POST(request: NextRequest) {
-  const supabase = createAnonClient();
+  const limited = await enforceRateLimit(request.headers, PUBLIC_WRITE_LIMITS.brokenLinkReport);
+  if (limited) return limited;
+
+  const supabase = tryCreateServiceClient();
   if (!supabase) {
     return NextResponse.json({ error: 'Servis şu anda kullanılamıyor' }, { status: 503 });
   }

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { tryCreateServiceClient } from '@/lib/supabase/admin';
+import { stripPrivateColumns } from '@/lib/devuser/private-columns';
 
 function validateString(value: unknown, maxLength = 500): string | null {
   if (value === undefined || value === null || value === '') return null;
@@ -97,8 +98,16 @@ export async function PATCH(request: NextRequest) {
     profesyonel_destek_almak: validateBoolean(body.profesyonel_destek_almak),
     aratilabilir: validateBoolean(body.aratilabilir),
     iletisim_izni: validateBoolean(body.iletisim_izni),
+    // "Göster" kutuları: devuser_public view'ı bu alanlara göre LinkedIn/WhatsApp'ı gizler.
+    linkedin_gorunur: validateBoolean(body.linkedin_gorunur),
+    whatsapp_gorunur: validateBoolean(body.whatsapp_gorunur),
     proje_link: validateUrl(body.proje_link),
   };
+
+  // Gönderilmeyen boolean alanlar mevcut değeri ezmesin.
+  for (const key of ['linkedin_gorunur', 'whatsapp_gorunur'] as const) {
+    if (validatedData[key] === null) delete validatedData[key];
+  }
 
   try {
     const { data: updated, error } = await service
@@ -111,8 +120,7 @@ export async function PATCH(request: NextRequest) {
     if (error) throw error;
     if (!updated) return NextResponse.json({ error: 'Update failed' }, { status: 500 });
 
-    const { login_pin_hash: _h, login_pin_salt: _s, ...safe } = updated as Record<string, unknown>;
-    return NextResponse.json({ success: true, data: safe });
+    return NextResponse.json({ success: true, data: stripPrivateColumns(updated as Record<string, unknown>) });
   } catch (err) {
     console.error('devuser-update failed:', err);
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
