@@ -20,7 +20,8 @@ export const metadata = createMetadata({
   path: '/rehber',
 });
 
-export const dynamic = 'force-dynamic';
+// ISR: rehber writes call revalidatePublicRehber(); 10 minutes is the fallback.
+export const revalidate = 600;
 
 export default async function RehberPage() {
   const articles = await getPublishedRehberArticles(120);

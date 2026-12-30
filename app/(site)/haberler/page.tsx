@@ -15,7 +15,8 @@ export const metadata = createMetadata({
   path: '/haberler',
 });
 
-export const dynamic = 'force-dynamic';
+// ISR: news writes call revalidatePublicNews(); 5 minutes covers direct ingestion writes.
+export const revalidate = 300;
 
 export default async function HaberlerPage() {
   const heroArticle = await getFeaturedNewsArticle();

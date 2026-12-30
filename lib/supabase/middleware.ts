@@ -2,6 +2,26 @@ import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 
 /**
+ * True when the request carries a Supabase auth cookie (`sb-<ref>-auth-token`,
+ * possibly chunked as `.0`, `.1`). Without one there is no session to refresh.
+ */
+export function hasSupabaseAuthCookie(request: Pick<NextRequest, 'cookies'>): boolean {
+  return request.cookies.getAll().some(({ name }) => name.startsWith('sb-') && name.includes('-auth-token'));
+}
+
+/** Router prefetches (Next.js link prefetch, browser speculative loads). */
+export function isPrefetchRequest(request: Pick<NextRequest, 'headers'>): boolean {
+  const { headers } = request;
+  return (
+    headers.get('next-router-prefetch') === '1' ||
+    headers.get('purpose') === 'prefetch' ||
+    // Not `prefetch;prerender`: a prerendered page is shown to the user as is.
+    headers.get('sec-purpose') === 'prefetch' ||
+    headers.has('x-middleware-prefetch')
+  );
+}
+
+/**
  * Refreshes the Supabase auth session on every matched request and returns
  * both the (possibly mutated) response and the current user.
  *

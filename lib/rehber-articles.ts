@@ -1,7 +1,8 @@
 import 'server-only';
 
-import { unstable_noStore as noStore } from 'next/cache';
+import { unstable_cache } from 'next/cache';
 import { createClient } from '@supabase/supabase-js';
+import { PUBLIC_REHBER_TAG } from '@/lib/cache/revalidate-public';
 import { DEFAULT_COVER_IMAGE } from '@/lib/utils/constants';
 
 export interface PublicRehberArticle {
@@ -25,7 +26,7 @@ interface RehberArticleRow {
   slug: string | null;
   title: string | null;
   summary: string | null;
-  content: string | null;
+  content?: string | null;
   cover_image_url: string | null;
   category: string | null;
   reading_minutes: number | null;
@@ -36,8 +37,23 @@ interface RehberArticleRow {
 
 const DEFAULT_COVER = DEFAULT_COVER_IMAGE;
 const REHBER_TABLE = 'rehber_articles';
-const ARTICLE_SELECT =
-  'id, slug, title, summary, content, cover_image_url, category, reading_minutes, published_at, created_at, updated_at';
+/** List queries never need the article body. */
+const LIST_SELECT =
+  'id, slug, title, summary, cover_image_url, category, reading_minutes, published_at, created_at, updated_at';
+const ARTICLE_SELECT = `${LIST_SELECT}, content`;
+
+/** ISR: admin writes call revalidatePublicRehber(); 10 minutes is the fallback. */
+export const REHBER_REVALIDATE_SECONDS = 600;
+
+function cachedRehberRead<Args extends unknown[], Result>(
+  key: string,
+  read: (...args: Args) => Promise<Result>,
+): (...args: Args) => Promise<Result> {
+  return unstable_cache(read, ['public-rehber', key], {
+    tags: [PUBLIC_REHBER_TAG],
+    revalidate: REHBER_REVALIDATE_SECONDS,
+  });
+}
 
 function normalizeEnvValue(value: unknown): string {
   const raw = String(value || '').trim();
@@ -123,15 +139,14 @@ function mapArticleRow(row: RehberArticleRow): PublicRehberArticle {
   };
 }
 
-export async function getPublishedRehberArticles(limit = 100): Promise<PublicRehberArticle[]> {
-  noStore();
-
+/** Newest first, `content` is null (use the detail getter for the body). */
+export const getPublishedRehberArticles = cachedRehberRead('list', async (limit: number = 100): Promise<PublicRehberArticle[]> => {
   const supabase = createRehberReadClient();
   if (!supabase) return [];
 
   const { data, error } = await supabase
     .from(REHBER_TABLE)
-    .select(ARTICLE_SELECT)
+    .select(LIST_SELECT)
     .eq('status', 'published')
     .lte('published_at', new Date().toISOString())
     .order('published_at', { ascending: false, nullsFirst: false })
@@ -144,11 +159,9 @@ export async function getPublishedRehberArticles(limit = 100): Promise<PublicReh
   }
 
   return (Array.isArray(data) ? (data as RehberArticleRow[]) : []).map(mapArticleRow);
-}
+});
 
-export async function getPublishedRehberArticleBySlug(slug: string): Promise<PublicRehberArticle | undefined> {
-  noStore();
-
+export const getPublishedRehberArticleBySlug = cachedRehberRead('article', async (slug: string): Promise<PublicRehberArticle | undefined> => {
   const supabase = createRehberReadClient();
   if (!supabase) return undefined;
 
@@ -182,11 +195,9 @@ export async function getPublishedRehberArticleBySlug(slug: string): Promise<Pub
   }
 
   return mapArticleRow(byId.data as RehberArticleRow);
-}
+});
 
-export async function getAllRehberArticlesForSitemap(): Promise<Array<{ slug: string; updatedAt: string }>> {
-  noStore();
-
+export const getAllRehberArticlesForSitemap = cachedRehberRead('sitemap', async (): Promise<Array<{ slug: string; updatedAt: string }>> => {
   const supabase = createRehberReadClient();
   if (!supabase) return [];
 
@@ -206,4 +217,4 @@ export async function getAllRehberArticlesForSitemap(): Promise<Array<{ slug: st
     slug: buildArticleSlug(row),
     updatedAt: row.updated_at || row.published_at || row.created_at || new Date().toISOString(),
   }));
-}
+});

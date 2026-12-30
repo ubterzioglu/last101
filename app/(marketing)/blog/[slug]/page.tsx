@@ -29,7 +29,12 @@ interface CornerPostDetailPageProps {
   }>;
 }
 
-export const dynamic = 'force-dynamic';
+// ISR: rendered on first visit and cached; corner writes call revalidateBlogPaths().
+export const revalidate = 600;
+
+export function generateStaticParams(): Array<{ slug: string }> {
+  return [];
+}
 
 /** One fetch per request, shared by generateMetadata and the page. */
 const loadPost = cache(getPublishedCornerPostBySlug);

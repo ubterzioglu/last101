@@ -7,6 +7,9 @@ import { getAllRehberArticlesForSitemap } from '@/lib/rehber-articles';
 import { CANONICAL_SITE_URL } from '@/lib/utils/constants';
 import { TOOL_PREFIXES } from '@/lib/utils/gated-routes';
 
+// Regenerated hourly; content writes also call revalidatePath('/sitemap.xml').
+export const revalidate = 3600;
+
 type StaticRoute = {
   path: string;
   changeFrequency: 'daily' | 'weekly' | 'monthly' | 'yearly';

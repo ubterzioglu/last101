@@ -40,7 +40,8 @@ export const metadata: Metadata = {
   },
 };
 
-export const dynamic = 'force-dynamic';
+// ISR: news writes call revalidatePublicNews(); 5 minutes is the fallback.
+export const revalidate = 300;
 
 // Trailing slash: the WebPage @id equals the canonical URL of the home page.
 const HOME_PAGE_URL = `${CANONICAL_SITE_URL}/`;
