@@ -1,5 +1,7 @@
 import { Check, Copy, RotateCcw } from 'lucide-react';
 import type { BankRecommendation } from './types';
+import { BANK_DATA_REVIEW } from './data';
+import { ToolDataReview } from '@/components/tools/ToolDataReview';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Container } from '@/components/ui/Container';
@@ -49,6 +51,12 @@ export function BankaResults({ recommendations, copied, onReset, onCopy, focusRe
           </Card>
         )}
       </div>
+
+      <ToolDataReview
+        review={BANK_DATA_REVIEW}
+        lead="Ücret ve koşullar bankaların kendi fiyat sayfalarından; başvurmadan önce güncel şartları kontrol et"
+        className="mt-6"
+      />
 
       <div className="mt-8 flex flex-col gap-3 border-t border-line pt-6 sm:flex-row sm:flex-wrap">
         <Button onClick={onCopy}>
@@ -100,6 +108,13 @@ function Recommendation({ rec, label, bulletLimit }: { rec: BankRecommendation; 
           ))}
         </ul>
       </div>
+
+      {rec.bank.note && (
+        <div className="mt-4 border-t border-line pt-4">
+          <p className="text-xs font-bold uppercase tracking-[0.08em] text-muted">Güncel koşullar</p>
+          <p className="mt-2 text-sm leading-relaxed text-ink">{rec.bank.note}</p>
+        </div>
+      )}
     </article>
   );
 }

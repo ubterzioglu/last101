@@ -137,28 +137,6 @@ export default function BankaClient() {
         else bullets.push('Expat ihtiyaçların var: dil/kurulum süreçlerini kontrol et.');
       }
 
-      const bankNotes: Record<string, string> = {
-        sparkasse: 'Almanya\'nın en geniş şube ağı (~13.000+); 2026 ortasında kripto entegrasyonu planlanıyor. Herhangi bir Alman adresiyle Basiskonto açılabilir.',
-        volksbank: 'Kooperatif yapısı; özellikle küçük şehirlerde güçlü şube/ATM ağı. 800+ bağımsız banka, hizmet kalitesi bölgeye göre değişebilir.',
-        n26: 'Nisan 2024\'te ücretsiz ETF/hisse alım-satımı başlatıldı (~1.700 Sparplan). Almanya\'da en iyi İngilizce destek; Anmeldung olmadan açılabiliyor.',
-        ing: 'En kapsamlı ücretsiz ETF Sparplan seçeneklerinden biri (1.198 ETF). Aralık 2024\'te ücret koşulları sıkılaştı: aylık min €1.000 gelir zorunlu.',
-        dkb: 'Dünya genelinde ücretsiz ATM (Aktivkunde) + yabancı para ücreti yok. Yalnızca Almanca arayüz; İngilizce destek çok sınırlı.',
-        traderepublic: 'Aralık 2024\'te tam ECB bankacılık lisansı + Girokonto başlatıldı. €1/işlem komisyon + ücretsiz ETF Sparplan + %2 mevduat faizi.',
-        revolut: 'Mayıs 2024\'te Alman DE IBAN alındı; artık standart Almanya bankası gibi kullanılabiliyor. 30+ para birimi + kripto tek uygulamada.',
-        commerzbank: 'Almanya\'nın en iyi İngilizce desteği sunan geleneksel bankası. Mayıs 2025\'ten itibaren ücretsiz hesap için aylık min €700 gelir gerekli.',
-        deutschebank: 'Premium segment; uluslararası tanınırlık ve wealth management altyapısı. Postbank\'ı da bünyesine aldı (BT entegrasyonu 2024\'te tamamlandı).',
-        c24: 'Check24 bünyesinde modern masrafsız hesap; Kasım 2025\'te BaFin AML denetimine tabi tutuldu; mevduatlar güvenceli, ancak göz önünde bulundurulmalı.',
-        comdirect: 'Commerzbank grubu; 576 ücretsiz ETF Sparplan + güçlü broker altyapısı. 2024\'te "Pure Depot" ürünü eklendi.',
-        consorsbank: 'BNP Paribas grubu; 2024-2025\'te 1.564 ETF Sparplan\'ın tamamı ücretsiz yapıldı (önceden %1,5 ücret vardı). Yatırım odaklılar için güçlü seçenek.',
-        targobank: 'Ücretsiz hesap için düşük eşik: aylık min €600 maaş. Müşteri hizmetleri konusunda karışık yorumlar mevcut.',
-        postbank: 'Deutsche Bank grubu; eski posta şubeleri üzerinden ~1.700 şube/hizmet noktası. BT geçişi 2024\'te tamamlandı.',
-        hvb: 'UniCredit grubu; Güney Almanya\'da güçlü şube ağı. 2024-2025\'te İngilizce destek kalitesi geriledi; ücretsiz hesap için min €1.500 çeyreklik bakiye gerekli.',
-        santander: 'BestGiro koşulsuz ücretsiz (gelir şartı yok), geleneksel bankalar arasında nadir bir avantaj. 1Plus Visa seyahat için dünya genelinde ücretsiz ATM sunuyor.',
-        bunq: 'Anmeldung olmadan açılabilen sayılı AB bankasından biri; 90 gün içinde adres girilmesi yeterli. Tüm hesaplar ücretli: min €8,99/ay.',
-        tomorrow: 'Sürdürülebilir bankacılık odaklı; Haziran 2024\'te ilk aylık kâra ulaştı. İngilizce destek mevcut. Silah, fosil yakıt ve fabrika çiftçiliği yatırımı yok.',
-        wise: 'Uluslararası transferde ölçüt sayılır: orta piyasa kuru + şeffaf ücret. Belçika IBAN\'ı (DE değil); bazı ev sahipleri/işverenler kabul etmeyebilir.',
-      };
-      if (bankNotes[b.id]) bullets.push(bankNotes[b.id]);
 
       const tags = topSignals
         .map(s => PROFILES[s.key]?.title)
@@ -213,6 +191,7 @@ export default function BankaClient() {
     recommendations.forEach(r => {
       out += `#${r.rank} ${r.bank.name} (${r.bank.type}), skor: ${Math.round(r.bank.score)}\n`;
       r.bullets.slice(0, 3).forEach(b => (out += `- ${b}\n`));
+      if (r.bank.note) out += `Güncel koşullar: ${r.bank.note}\n`;
       out += '\n';
     });
     out += 'Not: Ücretler/koşullar değişebilir. Son karardan önce bankanın güncel şartlarını kontrol et.\n';
