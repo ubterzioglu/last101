@@ -27,7 +27,7 @@ const FAQ_ITEMS = [
   {
     question: 'Almanya’da banka hesabı açmak için hangi belgeler gerekir?',
     answer:
-      'Genellikle kimlik/pasaport, Almanya adres kaydı (Anmeldung) ve bazı bankalarda vergi numarası (Steuer-ID) gerekir. Dijital bankalar kimlik doğrulamayı video ile (VideoIdent) yapabilir.',
+      'Genellikle kimlik/pasaport, Almanya’daki adresin ve bazı bankalarda vergi numarası (Steuer-ID) gerekir; bazı bankalar adres kaydını (Anmeldung) da ister. Dijital bankalar kimliği video veya eID ile doğrular. Adres kaydın henüz yoksa tüketicilere hesap sunan her banka yasal olarak Basiskonto açmak zorundadır: geçerli kimlik ve bir posta adresi yeterlidir (§31 ZKG, BaFin).',
   },
   {
     question: 'Bu araç ücretli mi ve banka tavsiyesi mi veriyor?',

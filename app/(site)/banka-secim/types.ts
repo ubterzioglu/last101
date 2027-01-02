@@ -10,6 +10,8 @@ export interface Bank {
   name: string;
   type: string;
   weights: Record<string, number>;
+  /** Current facts shown under each recommendation ("Güncel koşullar"); checked on `BANK_DATA_REVIEW.reviewedAt`. */
+  note?: string;
 }
 
 export interface Option {

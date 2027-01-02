@@ -1,4 +1,20 @@
+import type { DataReview } from '@/lib/data-review';
 import { Profile, Bank, Question } from './types';
+
+/**
+ * Bank notes (`note`) were checked against each bank's own price pages on the date below;
+ * the per-bank source is in the comment above its weights. The visible line lists the
+ * sources that are not price pages.
+ */
+export const BANK_DATA_REVIEW: DataReview = {
+  reviewedAt: '2027-01-02',
+  sources: [
+    { label: 'BaFin: Basiskonto', url: 'https://www.bafin.de/DE/Verbraucher/Bank/Produkte/Basiskonto/basiskonto_node.html' },
+    { label: 'DSGV: Sparkassen in Zahlen 2025', url: 'https://finanzbericht.dsgv.de/downloads/SFG_in_Zahlen_2025.pdf' },
+    { label: 'BVR: Genossenschaftsbanken 2025', url: 'https://www.bvr.de/Press/Press_releases/Cooperative_banks_generate_a_profit_of_Euro9_5_billion_in_2025' },
+    { label: 'BaFin: C24 Bank önlemi (Aralık 2026)', url: 'https://www.bafin.de/SharedDocs/Veroeffentlichungen/DE/Massnahmen/60b_KWG_84_WpIG_und_57_GwG/meldung_2026_12_07_c24_bank_gmbh.html' },
+  ],
+};
 
 export const PROFILES: Record<string, Profile> = {
   DIGITAL: { key: 'DIGITAL', title: 'Dijital (app-first)' },
@@ -16,130 +32,153 @@ export const BANKS: Bank[] = [
     id: 'n26',
     name: 'N26',
     type: 'Mobil banka',
-    // 2024: Ücretsiz ETF/hisse alım-satımı ve Sparplan başlatıldı (Nisan 2024)
-    weights: { DIGITAL: 5, DIRECT: 2, EXPAT: 4, INVEST: 5, CRYPTO: 4, LOW_COST: 3, BRANCH: -4, LOCAL: -3 }
+    // Kontrol 2027-01-02: n26.com/en-de/plans; Eylül 2026'dan beri işlem başı 0,90 € (Handelsblatt 03.07.2026), Sparplan ücretsiz
+    weights: { DIGITAL: 5, DIRECT: 2, EXPAT: 4, INVEST: 4, CRYPTO: 4, LOW_COST: 3, BRANCH: -4, LOCAL: -3 },
+    note: 'Standard hesap ücretsiz. Eylül 2026’dan beri hisse ve ETF işlemi 0,90 €, Sparplan’lar işlem ücretsiz. Hesap açılışı ve destek İngilizce; Almanya’da ikamet ve geçerli kimlik yeterli, ek adres belgesi istenebilir.',
   },
   {
     id: 'revolut',
     name: 'Revolut',
-    type: 'Fintech (banka)',
-    // 2024: Almanya'ya özel DE IBAN başlatıldı (Mayıs 2024) - artık gerçek banka gibi
-    weights: { DIGITAL: 5, EXPAT: 4, CRYPTO: 4, INVEST: 2, LOW_COST: 2, DIRECT: 3, BRANCH: -5, LOCAL: -4 }
+    type: 'Fintech (Litvanya lisanslı banka)',
+    // Kontrol 2027-01-02: DE IBAN Ekim 2024 (basın bülteni 02.10.2024); revolut.com/de-DE fiyatlar ve mevduat güvencesi (Litvanya)
+    weights: { DIGITAL: 5, EXPAT: 4, CRYPTO: 4, INVEST: 2, LOW_COST: 2, DIRECT: 3, BRANCH: -5, LOCAL: -4 },
+    note: 'Ekim 2024’ten beri Almanya’da DE IBAN veriyor; hesap Litvanya lisanslı Revolut Bank’ın Alman şubesinde, vadesiz hesap mevduatı Litvanya güvencesinde (100.000 €’ya kadar). 38 para birimi ve 280’den fazla kripto tek uygulamada; Standard plan ücretsiz.',
   },
   {
     id: 'ing',
     name: 'ING',
     type: 'Direkt banka',
-    // 2024: Aralık 2024'te ücret koşulları sıkılaştı (eşik €700→€1.000, yabancı para ücreti arttı)
-    weights: { DIRECT: 5, INVEST: 4, LOW_COST: 2, DIGITAL: 2, EXPAT: 1, BRANCH: -3, LOCAL: -2, CRYPTO: 0 }
+    // Kontrol 2027-01-02: ing.de/girokonto/konditionen (Stand 01.06.2026), ing.de/wertpapiere/etf/sparplan
+    weights: { DIRECT: 5, INVEST: 4, LOW_COST: 2, DIGITAL: 2, EXPAT: 1, BRANCH: -3, LOCAL: -2, CRYPTO: 0 },
+    note: 'Aylık en az 1.000 € gelen ödeme varsa veya 28 yaşından küçüksen Girokonto ücretsiz, aksi halde aylık 4,90 €. 1.200’den fazla ETF için 1 €’dan başlayan Sparplan, işlem ücreti yok. Euro dışı para biriminde kartla ödeme ve nakit çekme %2,2.',
   },
   {
     id: 'dkb',
     name: 'DKB',
     type: 'Direkt banka',
-    // Yalnızca Almanca arayüz; expat için zayıf
-    weights: { DIRECT: 4, INVEST: 4, LOW_COST: 3, DIGITAL: 2, EXPAT: 0, BRANCH: -3, LOCAL: -2, CRYPTO: 0 }
+    // Kontrol 2027-01-02: dkb.de/privatkunden/girokonto, /aktivstatus, /investieren/depot; uygulama İngilizce dil seçeneği sunuyor
+    weights: { DIRECT: 4, INVEST: 4, LOW_COST: 3, DIGITAL: 2, EXPAT: 1, BRANCH: -3, LOCAL: -2, CRYPTO: 0 },
+    note: 'Aylık en az 700 € gelen ödemeyle veya 28 yaşından küçüksen Girokonto ücretsiz, aksi halde aylık 4,50 €. Aktivstatus ile Visa Debit kartla yabancı para biriminde ödeme ve nakit çekme ücretsiz (ATM işletmecisi ayrıca ücret alabilir); Aktivstatus yoksa %2,2. Uygulamada İngilizce dil seçeneği var.',
   },
   {
     id: 'sparkasse',
     name: 'Sparkasse',
     type: 'Yerel banka (şubeli)',
-    // 2026 ortasında kripto entegrasyonu planlanıyor
-    weights: { LOCAL: 5, BRANCH: 5, INVEST: 2, DIGITAL: 1, DIRECT: 1, LOW_COST: -2, EXPAT: 0, CRYPTO: 1 }
+    // Kontrol 2027-01-02: DSGV 'Sparkassen-Finanzgruppe in Zahlen 2025'; Deka kripto bülteni 19.10.2026, katılımcı listesi 15.12.2026 (61 Sparkasse)
+    weights: { LOCAL: 5, BRANCH: 5, INVEST: 2, DIGITAL: 1, DIRECT: 1, LOW_COST: -2, EXPAT: 0, CRYPTO: 1 },
+    note: 'Almanya’nın en yoğun şube ağı: 339 Sparkasse, self servis noktaları dahil yaklaşık 10.500 şube ve 19.600 ATM. Ekim 2026’dan beri bazı Sparkasse’lerde uygulamadan kripto alım-satımı var (Aralık 2026’da 61 Sparkasse); kendi Sparkasse’nin katılıp katılmadığını kontrol et.',
   },
   {
     id: 'volksbank',
     name: 'Volksbank / Raiffeisenbank',
     type: 'Yerel banka (şubeli)',
-    weights: { LOCAL: 5, BRANCH: 5, INVEST: 2, DIGITAL: 1, DIRECT: 1, LOW_COST: -2, EXPAT: 0, CRYPTO: 0 }
+    // Kontrol 2027-01-02: BVR 'Entwicklung der Genossenschaftsbanken Ende 2025' (646 banka, 6.813 banka şubesi)
+    weights: { LOCAL: 5, BRANCH: 5, INVEST: 2, DIGITAL: 1, DIRECT: 1, LOW_COST: -2, EXPAT: 0, CRYPTO: 0 },
+    note: 'Kooperatif yapı: 646 bağımsız banka ve yaklaşık 6.800 şubeyle Sparkasse’den sonra en geniş ikinci şube ağı. Her banka bağımsız olduğu için ücretler ve ürünler bölgeye göre değişir.',
   },
   {
     id: 'commerzbank',
     name: 'Commerzbank',
     type: 'Geleneksel banka',
-    // 2025: Mayıs 2025'te ücretsiz hesap koşulsuz olmaktan çıktı (min €700/ay)
-    weights: { LOCAL: 3, BRANCH: 3, DIRECT: 2, INVEST: 3, DIGITAL: 1, LOW_COST: -2, EXPAT: 1, CRYPTO: 0 }
+    // Kontrol 2027-01-02: 1.5.2025'ten beri gelire bağlı ücretsiz hesap yok; GiroKonto 4,90 €, StartKonto 18-27 yaş; uygulama DE/EN (App Store)
+    weights: { LOCAL: 3, BRANCH: 3, DIRECT: 2, INVEST: 3, DIGITAL: 1, LOW_COST: -2, EXPAT: 1, CRYPTO: 0 },
+    note: 'Mayıs 2025’ten beri gelire bağlı ücretsiz hesap yok: dijital GiroKonto aylık 4,90 € (bankada 50.000 € üzeri varlıkla ücretsiz), 18 ile 27 yaş arası için StartKonto ücretsiz. Uygulama Almanca ve İngilizce.',
   },
   {
     id: 'deutschebank',
     name: 'Deutsche Bank',
     type: 'Geleneksel banka',
-    weights: { LOCAL: 3, BRANCH: 2, DIRECT: 1, INVEST: 3, DIGITAL: 1, LOW_COST: -2, EXPAT: 0, CRYPTO: 0 }
+    // Kontrol 2027-01-02: deutsche-bank.de konten-im-vergleich (30.12.2026), İngilizce hizmet sayfası (10.12.2026)
+    weights: { LOCAL: 3, BRANCH: 2, DIRECT: 1, INVEST: 3, DIGITAL: 1, LOW_COST: -2, EXPAT: 2, CRYPTO: 0 },
+    note: 'AktivKonto aylık 6,90 €, BestKonto 13,90 €; yetişkinler için ücretsiz hesap yok (öğrenci, çırak ve 30 yaşına kadar üniversite öğrencileri için Das Junge Konto ücretsiz). Online bankacılık ve uygulama İngilizce, hafta içi İngilizce telefon hattı var.',
   },
   {
     id: 'traderepublic',
     name: 'Trade Republic',
     type: 'Yatırım + banka (ECB lisanslı)',
-    // 2024: Tam bankacılık lisansı + Girokonto başlatıldı (Aralık 2024)
-    weights: { INVEST: 6, LOW_COST: 3, DIGITAL: 3, CRYPTO: 3, DIRECT: 3, EXPAT: 1, BRANCH: -6, LOCAL: -4 }
+    // Kontrol 2027-01-02: ECB lisansı Aralık 2023, Girokonto Mayıs 2024 (basın bülteni 28.05.2024); ECB mevduat faizi 23.12.2026'dan beri %2,75 (ecb.europa.eu)
+    weights: { INVEST: 6, LOW_COST: 3, DIGITAL: 3, CRYPTO: 3, DIRECT: 3, EXPAT: 1, BRANCH: -6, LOCAL: -4 },
+    note: 'Aralık 2023’ten beri ECB lisanslı Alman bankası; Girokonto ve ücretsiz Visa kart. İşlem başı 1 €, hisse, ETF ve kripto Sparplan’ları ücretsiz; nakit ECB mevduat faizini kazanıyor (Aralık 2026’dan beri %2,75).',
   },
   {
     id: 'c24',
     name: 'C24 Bank',
     type: 'Direkt banka (app ağırlıklı)',
-    // Not: BaFin Kasım 2025'te AML denetimine tabi tuttu; mevduatlar güvenceli
-    weights: { DIGITAL: 4, DIRECT: 4, LOW_COST: 4, EXPAT: 0, INVEST: 0, CRYPTO: 0, BRANCH: -4, LOCAL: -3 }
+    // Kontrol 2027-01-02: c24.de/preise; BaFin önlemleri 24.11.2025 ve 07.12.2026 (özel temsilci, ek sermaye)
+    weights: { DIGITAL: 4, DIRECT: 4, LOW_COST: 4, EXPAT: 0, INVEST: 0, CRYPTO: 0, BRANCH: -4, LOCAL: -3 },
+    note: 'CHECK24 grubuna ait. C24 Smart hesap koşulsuz ücretsiz; Mastercard ile euro ve yabancı para biriminde ödeme ücretsiz, ayda 4 ücretsiz nakit çekme. Mevduat yasal güvence kapsamında (100.000 €’ya kadar); BaFin kara para önleme eksiklikleri nedeniyle 2025’te özel temsilci atadı ve Aralık 2026’da önlemleri genişletti.',
   },
   {
     id: 'comdirect',
     name: 'comdirect',
-    type: 'Direkt banka (Commerzbank grubu)',
-    weights: { DIRECT: 4, INVEST: 5, LOW_COST: 2, DIGITAL: 2, EXPAT: 0, CRYPTO: 0, BRANCH: -2, LOCAL: -1 }
+    type: 'Direkt banka (Commerzbank markası)',
+    // Kontrol 2027-01-02: comdirect.de fiyat listesi (Stand Aralık 2026), Pure Depot basın bülteni 17.02.2026
+    weights: { DIRECT: 4, INVEST: 5, LOW_COST: 2, DIGITAL: 2, EXPAT: 0, CRYPTO: 0, BRANCH: -2, LOCAL: -1 },
+    note: 'Commerzbank AG’nin markası. Girokonto; aylık 700 € gelen ödeme, ayda 3 mobil ödeme ya da 1 yatırım işleminden biriyle ücretsiz, aksi halde aylık 4,90 €. 500’den fazla ETF Sparplan ücretsiz; yeni başlayanlar için Şubat 2026’dan beri yalnızca uygulamadan yönetilen Pure Depot var.',
   },
   {
     id: 'consorsbank',
     name: 'Consorsbank',
     type: 'Direkt banka / broker (BNP Paribas)',
-    // 2024-2025: Tüm ETF Sparplan ücretleri sıfırlandı (önceden %1,5 idi)
-    weights: { DIRECT: 3, INVEST: 6, LOW_COST: 3, DIGITAL: 2, EXPAT: 0, CRYPTO: 0, BRANCH: -3, LOCAL: -2 }
+    // Kontrol 2027-01-02: 1.10.2025'ten beri tüm ETF Sparplan ücretsiz (basın bülteni); consorsbank.de/web/Girokonto
+    weights: { DIRECT: 3, INVEST: 6, LOW_COST: 3, DIGITAL: 2, EXPAT: 0, CRYPTO: 0, BRANCH: -3, LOCAL: -2 },
+    note: 'BNP Paribas grubu. 1 Ekim 2025’ten beri tüm ETF Sparplan’lar ücretsiz (1.700’den fazla ETF, aylık 10 €’dan). Girokonto 31 yaşından küçüklere veya aylık 700 € gelen ödemeyle ücretsiz, aksi halde aylık 4 €.',
   },
   {
     id: 'targobank',
     name: 'Targobank',
     type: 'Geleneksel banka (şubeli)',
-    weights: { LOCAL: 3, BRANCH: 4, DIRECT: 1, INVEST: 1, DIGITAL: 1, LOW_COST: -1, EXPAT: 0, CRYPTO: 0 }
+    // Kontrol 2027-01-02: targobank.de girokonten, fiyat listesi 20.11.2026
+    weights: { LOCAL: 3, BRANCH: 4, DIRECT: 1, INVEST: 1, DIGITAL: 1, LOW_COST: -1, EXPAT: 0, CRYPTO: 0 },
+    note: 'Online-Konto aylık en az 600 € maaş ödemesiyle ücretsiz, aksi halde 3,95 €; Plus-Konto 1.000 € maaşla ücretsiz. 28 yaşından küçükler için Starter-Konto ücretsiz.',
   },
   {
     id: 'postbank',
     name: 'Postbank',
     type: 'Geleneksel banka (şubeli)',
-    // Deutsche Bank grubu; BT entegrasyonu 2024'te tamamlandı
-    weights: { LOCAL: 3, BRANCH: 4, DIRECT: 1, INVEST: 2, DIGITAL: 1, LOW_COST: -2, EXPAT: 0, CRYPTO: 0 }
+    // Kontrol 2027-01-02: postbank.de girokonten ve im-profil; şube planı (basın 22.07.2024, nd 03.07.2026); Post acentelerinden çıkış (Handelsblatt 20.02.2024)
+    weights: { LOCAL: 3, BRANCH: 4, DIRECT: 1, INVEST: 2, DIGITAL: 1, LOW_COST: -2, EXPAT: 0, CRYPTO: 0 },
+    note: 'Deutsche Bank AG’nin bir şubesi. 2026 ortasında yaklaşık 380 şubesi vardı, hedef 320; Deutsche Post acentelerindeki bankacılık hizmetinin 2025 sonunda bitirileceği duyurulmuştu. Giro pur aylık 900 € gelen ödemeyle ücretsiz, aksi halde 5,90 €; 21 yaşına kadar Giro start direkt ücretsiz.',
   },
   {
     id: 'hvb',
     name: 'HypoVereinsbank (UniCredit)',
     type: 'Geleneksel banka',
-    // İngilizce destek 2024-2025'te geriledi; müşteri yorumlarına göre artık güvenilir değil
-    weights: { LOCAL: 3, BRANCH: 3, DIRECT: 1, INVEST: 3, DIGITAL: 1, LOW_COST: -2, EXPAT: 0, CRYPTO: 0 }
+    // Kontrol 2027-01-02: hypovereinsbank.de hesap modelleri (09.09.2026) ve valyou; uygulama ana işlevleri İngilizce
+    weights: { LOCAL: 3, BRANCH: 3, DIRECT: 1, INVEST: 3, DIGITAL: 1, LOW_COST: -2, EXPAT: 1, CRYPTO: 0 },
+    note: 'UniCredit grubu. Hesaplar aylık 0 € (26 yaşına kadar StartKonto) ile 14,90 € arasında; AktivKonto 4,90 €, PlusKonto 9,90 €. valyou sadakat programı hesap ücretini %25 ile %100 arasında düşürür; uygulamanın ana işlevleri İngilizce.',
   },
   {
     id: 'santander',
-    name: 'Santander',
-    type: 'Banka (şubeli/karma)',
-    // BestGiro koşulsuz ücretsiz; 1Plus Visa seyahat için popüler
-    weights: { LOCAL: 2, BRANCH: 2, DIRECT: 2, INVEST: 1, DIGITAL: 1, LOW_COST: 2, EXPAT: 0, CRYPTO: 0 }
+    name: 'Openbank by Santander',
+    type: 'Banka (şubeli ve dijital)',
+    // Kontrol 2027-01-02: Santander Almanya 28.09.2026'dan beri Openbank by Santander (basın bülteni); openbank.de fiyat listesi 18.11.2026; 1plus Visa artık yok
+    weights: { LOCAL: 2, BRANCH: 2, DIRECT: 2, INVEST: 1, DIGITAL: 1, LOW_COST: 2, EXPAT: 0, CRYPTO: 0 },
+    note: 'Santander’ın Almanya’daki bankası Eylül 2026’dan beri Openbank by Santander adını taşıyor. BestGiro gelir şartı olmadan ücretsiz; Haziran 2026’dan sonra açılan hesaplarda Visa Debit kartla dünya genelinde ayda 6 ücretsiz nakit çekme, yabancı para ücreti yok.',
   },
   {
     id: 'bunq',
     name: 'bunq',
     type: 'Mobil banka (AB fintech)',
-    // Tüm hesaplar ücretli (min €8,99/ay); Anmeldung olmadan açılabilen sayılı bankadan biri
-    weights: { DIGITAL: 5, EXPAT: 4, DIRECT: 2, LOW_COST: -2, INVEST: 0, CRYPTO: 0, BRANCH: -5, LOCAL: -4 }
+    // Kontrol 2027-01-02: bunq.com/de-de/documents/pricing-sheet (01.01.2027); 1.1.2027'den beri Alman şubesi ve DE IBAN
+    weights: { DIGITAL: 5, EXPAT: 4, DIRECT: 2, LOW_COST: 0, INVEST: 0, CRYPTO: 0, BRANCH: -5, LOCAL: -4 },
+    note: 'Hollanda lisanslı banka; Ocak 2027’den beri Alman şubesi üzerinden DE IBAN veriyor. Core aylık 3,99 € (bakiye en az 100 € ise ücretsiz), Pro 9,99 €, Elite 19,99 €. Kimlik ve AB adresiyle açılıyor; vergi numarası ve gerekirse adres belgesi 90 gün içinde eklenebilir.',
   },
   {
     id: 'tomorrow',
     name: 'Tomorrow',
-    type: 'Mobil banka (sürdürülebilir odak)',
-    // Haziran 2024'te ilk aylık kâra ulaştı; İngilizce destek mevcut
-    weights: { DIGITAL: 4, DIRECT: 2, LOW_COST: 1, EXPAT: 2, INVEST: 0, CRYPTO: 0, BRANCH: -5, LOCAL: -4 }
+    type: 'Bankacılık uygulaması (sürdürülebilir odak)',
+    // Kontrol 2027-01-02: tomorrow.one (ortak banka Solaris SE, planlar, expat sayfası)
+    weights: { DIGITAL: 4, DIRECT: 2, LOW_COST: 1, EXPAT: 2, INVEST: 0, CRYPTO: 0, BRANCH: -5, LOCAL: -4 },
+    note: 'Sürdürülebilir bankacılık uygulaması; hesaplar ortak banka Solaris SE üzerinden, mevduat 100.000 €’ya kadar güvencede. Uygulama ve destek İngilizce; fosil yakıt, silah ve fabrika çiftçiliğine yatırım yok. Hesap açmak için Almanya’daki güncel adrese kayıt (Anmeldung) gerekli.',
   },
   {
     id: 'wise',
     name: 'Wise',
-    type: 'Fintech (çoklu para / transfer)',
-    // Belçika IBAN'ı (DE değil); bazı ev sahipleri/işverenler kabul etmeyebilir
-    weights: { DIGITAL: 4, EXPAT: 5, LOW_COST: 4, DIRECT: 1, INVEST: 0, CRYPTO: 0, BRANCH: -6, LOCAL: -5 }
+    type: 'Ödeme kuruluşu (çoklu para / transfer)',
+    // Kontrol 2027-01-02: wise.com yardım sayfaları (BE IBAN, DE IBAN verilmiyor, banka değil), wise.com/de/pricing
+    weights: { DIGITAL: 4, EXPAT: 5, LOW_COST: 4, DIRECT: 1, INVEST: 0, CRYPTO: 0, BRANCH: -6, LOCAL: -5 },
+    note: 'Uluslararası transferde referans: orta piyasa kuru ve şeffaf ücret, aylık ücret yok. EUR hesabı Belçika IBAN’ı (BE) ile geliyor, DE IBAN verilmiyor; bazı ödeyenler kabul etmeyebilir. Banka değil, Belçika lisanslı ödeme kuruluşu.',
   },
 ];
 
