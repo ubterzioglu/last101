@@ -27,16 +27,25 @@ describe('vize-secim data', () => {
     }
   });
 
-  it('asks the salary question with the official 2026 Blue Card thresholds and a visible 2027 note', () => {
+  it('asks the salary question with the official 2027 Blue Card thresholds', () => {
     const q05 = QUESTIONS.find((q) => q.id === 'Q05');
     expect(q05?.options.map((o) => o.label)).toEqual([
-      '50.700 € ve üzeri',
-      '45.934,20 € – 50.700 € arası',
-      '45.934,20 € altında',
+      '53.100 € ve üzeri',
+      '48.108,60 € – 53.100 € arası',
+      '48.108,60 € altında',
     ]);
-    expect(q05?.hint).toContain('2027 değerleri resmî olarak yayımlandığında güncellenecek');
-    expect(q05?.hint).toContain('53.100 €');
-    expect(VISA_DATA_REVIEW.provisional).toBe(true);
+    expect(q05?.hint).toContain('2027');
+    // BMI Bekanntmachung, BAnz AT 22.12.2026 B2.
+    expect(VISA_DATA_REVIEW.sources.some((s) => s.url.includes('BAnz%20AT%2022.12.2026%20B2'))).toBe(true);
+    expect(VISA_DATA_REVIEW.provisional).toBeFalsy();
+  });
+
+  it('derives the other salary floors from the 2027 pension ceiling (106.200 €)', () => {
+    const all = userFacingStrings().join('\n');
+    expect(all).toContain('47.790 €'); // IT specialist without degree: 45 %
+    expect(all).toContain('58.410 €'); // first permit at 45+: 55 %
+    expect(all).not.toMatch(/50\.700|45\.934|45\.630|55\.770/);
+    expect(all).not.toMatch(/2026/);
   });
 
   it('uses the current fees and rules', () => {

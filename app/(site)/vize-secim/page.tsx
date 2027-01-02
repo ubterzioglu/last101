@@ -21,7 +21,7 @@ const FAQ_ITEMS = [
   {
     question: 'EU Mavi Kart (Blaue Karte EU) kimler için uygulanabilir?',
     answer:
-      'EU Mavi Kart, Almanya\'da tanınan bir üniversite diplomasına sahip ve Almanya\'da iş teklifi bulunan yabancı uyruklu nitelikli çalışanlar için tasarlanmıştır. 2026\'da yıllık brüt maaş eşiği genel meslekler için 50.700 Euro; mühendislik, BT, tıp gibi kıtlık meslekleri ve son üç yılda mezun olanlar için 45.934,20 Euro\'dur. 2027 eşikleri henüz duyurulmadı. Mavi Kart, B1 Almanca ile 21 ay, aksi halde 27 ay sonra kalıcı oturma iznine (Niederlassungserlaubnis) başvuru hakkı tanır.',
+      'EU Mavi Kart, Almanya\'da tanınan bir üniversite diplomasına sahip ve Almanya\'da iş teklifi bulunan yabancı uyruklu nitelikli çalışanlar için tasarlanmıştır. 2027\'de yıllık brüt maaş eşiği genel meslekler için 53.100 Euro; mühendislik, BT, tıp gibi kıtlık meslekleri ve son üç yılda mezun olanlar için 48.108,60 Euro\'dur. Mavi Kart, B1 Almanca ile 21 ay, aksi halde 27 ay sonra kalıcı oturma iznine (Niederlassungserlaubnis) başvuru hakkı tanır.',
   },
   {
     question: 'Chancenkarte (Fırsat Kartı) nedir, kimler başvurabilir?',
