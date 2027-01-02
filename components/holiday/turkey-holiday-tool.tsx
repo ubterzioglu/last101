@@ -1,9 +1,10 @@
 'use client';
 
+import { useMemo } from 'react';
 import { ToolPanel } from '@/components/tools/ToolPanel';
 import { Button } from '@/components/ui/Button';
 import { Container } from '@/components/ui/Container';
-import { HOLIDAY_COVERAGE, type HolidayYear } from '@/constants/holidays';
+import { getHolidayCoverage, type HolidayYear } from '@/constants/holidays';
 import { calculateTRRange, formatHolidayLabelTR, type HolidayHit } from '@/lib/utils/holiday-calculator';
 import { HolidayRangeForm } from './holiday-range-form';
 import { HolidayResults, type HolidayResultsCopy } from './holiday-results';
@@ -37,11 +38,14 @@ function renderTurkeyHoliday(hit: HolidayHit) {
 interface TurkeyHolidayToolProps {
   /** Year shown in the year switch (list and tips follow it; the calculation covers every year). */
   year: HolidayYear;
+  /** Active years from the server page; they set the year switch and the date limits. */
+  years: readonly HolidayYear[];
 }
 
 /** Interactive part of /tatil/turkiye: range form and results. */
-export function TurkeyHolidayTool({ year }: TurkeyHolidayToolProps) {
-  const range = useHolidayRange(calculateTRRange, HOLIDAY_COVERAGE);
+export function TurkeyHolidayTool({ year, years }: TurkeyHolidayToolProps) {
+  const coverage = useMemo(() => getHolidayCoverage(years), [years]);
+  const range = useHolidayRange(calculateTRRange, coverage);
 
   return (
     <>
@@ -54,9 +58,9 @@ export function TurkeyHolidayTool({ year }: TurkeyHolidayToolProps) {
           onEndChange={range.handleEndChange}
           onCalculate={range.handleCalculate}
           onReset={range.handleReset}
-          minDate={HOLIDAY_COVERAGE.start}
-          maxDate={HOLIDAY_COVERAGE.end}
-          aside={<HolidayYearNav basePath="/tatil/turkiye" year={year} />}
+          minDate={coverage.start}
+          maxDate={coverage.end}
+          aside={<HolidayYearNav basePath="/tatil/turkiye" year={year} years={years} />}
         />
       </ToolPanel>
 

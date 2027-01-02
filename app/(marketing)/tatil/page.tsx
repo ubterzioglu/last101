@@ -9,16 +9,23 @@ import { TONE_STYLES, type SiteTone } from '@/components/site/tones';
 import { Section } from '@/components/ui/Section';
 import { Button } from '@/components/ui/Button';
 import { cn } from '@/lib/utils/cn';
-import { HOLIDAY_YEARS } from '@/constants/holidays';
+import { formatHolidayYears, getActiveHolidayYears } from '@/constants/holidays';
 
-// "2026 ve 2027": follows the years that have holiday data, so the copy never goes stale.
-const YEARS_TEXT = HOLIDAY_YEARS.join(' ve ');
+// The copy names the active years ("2027 ve 2028"). Regenerated hourly, so a past
+// year drops out shortly after 1 January without a deploy.
+export const revalidate = 3600;
 
-export const metadata: Metadata = createMetadata({
-  title: 'Tatil Planlayıcı',
-  description: `Almanya ve Türkiye için ${YEARS_TEXT} tatil planlayıcı. İzin günlerinizi en verimli şekilde kullanın.`,
-  path: '/tatil',
-});
+function activeYearsText(): string {
+  return formatHolidayYears(getActiveHolidayYears());
+}
+
+export function generateMetadata(): Metadata {
+  return createMetadata({
+    title: 'Tatil Planlayıcı',
+    description: `Almanya ve Türkiye için ${activeYearsText()} tatil planlayıcı. İzin günlerinizi en verimli şekilde kullanın.`,
+    path: '/tatil',
+  });
+}
 
 interface PlannerCard {
   href: string;
@@ -29,34 +36,36 @@ interface PlannerCard {
   tone: SiteTone;
 }
 
-const PLANNERS: PlannerCard[] = [
-  {
-    href: '/tatil/almanya',
-    title: 'Almanya',
-    description:
-      'Bundesland seçiminize göre eyalete özel tatilleri hesaplayın. Almanya\'nın 16 federal eyaleti için farklı tatil günlerini içerir.',
-    features: [
-      { icon: Calendar, label: 'Eyalete özel tatiller' },
-      { icon: Calculator, label: 'İzin verimlilik analizi' },
-      { icon: ArrowRight, label: 'Hafta hafta detaylı plan' },
-    ],
-    cta: 'Almanya Planlayıcı',
-    tone: 'yellow',
-  },
-  {
-    href: '/tatil/turkiye',
-    title: 'Türkiye',
-    description:
-      `Türkiye'nin ${YEARS_TEXT} resmî tatillerini hesaplayın. Ramazan ve Kurban Bayramları, ulusal bayramlar ve arefe günleri dahildir.`,
-    features: [
-      { icon: Calendar, label: 'Dini ve ulusal bayramlar' },
-      { icon: Calculator, label: 'Arefe (yarım gün) hesaplama' },
-      { icon: ArrowRight, label: 'Uzatma tüyoları' },
-    ],
-    cta: 'Türkiye Planlayıcı',
-    tone: 'red',
-  },
-];
+function planners(yearsText: string): PlannerCard[] {
+  return [
+    {
+      href: '/tatil/almanya',
+      title: 'Almanya',
+      description:
+        'Bundesland seçiminize göre eyalete özel tatilleri hesaplayın. Almanya\'nın 16 federal eyaleti için farklı tatil günlerini içerir.',
+      features: [
+        { icon: Calendar, label: 'Eyalete özel tatiller' },
+        { icon: Calculator, label: 'İzin verimlilik analizi' },
+        { icon: ArrowRight, label: 'Hafta hafta detaylı plan' },
+      ],
+      cta: 'Almanya Planlayıcı',
+      tone: 'yellow',
+    },
+    {
+      href: '/tatil/turkiye',
+      title: 'Türkiye',
+      description:
+        `Türkiye'nin ${yearsText} resmî tatillerini hesaplayın. Ramazan ve Kurban Bayramları, ulusal bayramlar ve arefe günleri dahildir.`,
+      features: [
+        { icon: Calendar, label: 'Dini ve ulusal bayramlar' },
+        { icon: Calculator, label: 'Arefe (yarım gün) hesaplama' },
+        { icon: ArrowRight, label: 'Uzatma tüyoları' },
+      ],
+      cta: 'Türkiye Planlayıcı',
+      tone: 'red',
+    },
+  ];
+}
 
 const STEPS = [
   { title: 'Tarih Seçin', description: 'Başlangıç ve bitiş tarihlerini seçin' },
@@ -92,11 +101,13 @@ function PlannerCardView({ planner }: { planner: PlannerCard }) {
 }
 
 export default function TatilLandingPage() {
+  const yearsText = activeYearsText();
+
   return (
     <>
       <PageHead
         title="Tatil Planlayıcı"
-        description={`${YEARS_TEXT} yılları için Almanya ve Türkiye tatil planlayıcı. İzin günlerinizi en verimli şekilde kullanın, hafta sonları ve resmî tatilleri hesaba katarak maksimum dinlenme süresi elde edin.`}
+        description={`${yearsText} yılları için Almanya ve Türkiye tatil planlayıcı. İzin günlerinizi en verimli şekilde kullanın, hafta sonları ve resmî tatilleri hesaba katarak maksimum dinlenme süresi elde edin.`}
         stats={[
           { value: '2', label: 'Ülke' },
           { value: '16', label: 'Federal eyalet' },
@@ -106,7 +117,7 @@ export default function TatilLandingPage() {
             icon={CalendarDays}
             tone="orange"
             kicker="Almanya ve Türkiye"
-            title={`${YEARS_TEXT} tatil planı`}
+            title={`${yearsText} tatil planı`}
             aspect="hero"
           />
         }
@@ -114,7 +125,7 @@ export default function TatilLandingPage() {
 
       <Section>
         <div className="grid grid-cols-1 gap-[22px] md:grid-cols-2">
-          {PLANNERS.map((planner) => (
+          {planners(yearsText).map((planner) => (
             <PlannerCardView key={planner.href} planner={planner} />
           ))}
         </div>
