@@ -8,18 +8,21 @@ import { HolidayCalculator } from '@/components/holiday/holiday-calculator';
 import {
   DE_HOLIDAYS_BY_YEAR,
   DE_TIPS_BY_YEAR,
-  HOLIDAY_COVERAGE,
   HOLIDAY_YEARS,
   TR_HOLIDAYS_BY_YEAR,
   TR_HOLIDAY_MAP_ALL,
   TR_TIPS_BY_YEAR,
+  formatHolidayYears,
+  getActiveHolidayYears,
   getDefaultHolidayYear,
+  getHolidayCoverage,
   getGermanHolidays,
   resolveHolidayYear,
   type HolidayYear,
 } from '@/constants/holidays';
 import { DE_2026_NATIONAL } from '@/constants/holidays/de-2026';
 import { DE_2027_NATIONAL } from '@/constants/holidays/de-2027';
+import { DE_2028_NATIONAL } from '@/constants/holidays/de-2028';
 import { calculateDERange, calculateTRRange, parseISODate } from '@/lib/utils/holiday-calculator';
 
 /** Gregorian Easter Sunday (anonymous Gregorian algorithm), independent of the data files. */
@@ -59,12 +62,17 @@ describe('holiday datasets', () => {
   it('has the same number of holidays every year', () => {
     expect(DE_2026_NATIONAL).toHaveLength(9);
     expect(DE_2027_NATIONAL).toHaveLength(9);
+    expect(DE_2028_NATIONAL).toHaveLength(9);
     expect(DE_HOLIDAYS_BY_YEAR[2026]).toHaveLength(19);
     expect(DE_HOLIDAYS_BY_YEAR[2027]).toHaveLength(19);
+    // 2028 adds Berlin's one-off holiday on 17 June.
+    expect(DE_HOLIDAYS_BY_YEAR[2028]).toHaveLength(20);
     expect(TR_HOLIDAYS_BY_YEAR[2026]).toHaveLength(17);
     // 19 Mayıs 2027 is Kurban Bayramı (4. gün) and Gençlik ve Spor Bayramı: two rows, one date.
     expect(TR_HOLIDAYS_BY_YEAR[2027]).toHaveLength(17);
     expect(new Set(TR_HOLIDAYS_BY_YEAR[2027].map((h) => h.date)).size).toBe(16);
+    expect(TR_HOLIDAYS_BY_YEAR[2028]).toHaveLength(17);
+    expect(new Set(TR_HOLIDAYS_BY_YEAR[2028].map((h) => h.date)).size).toBe(17);
   });
 
   it('keeps every date inside its own year and the coverage range', () => {
@@ -74,7 +82,8 @@ describe('holiday datasets', () => {
         expect(parseISODate(h.date).toISOString().slice(0, 10)).toBe(h.date);
       }
     }
-    expect(HOLIDAY_COVERAGE).toEqual({ start: '2026-01-01', end: '2027-12-31' });
+    expect(getHolidayCoverage(HOLIDAY_YEARS)).toEqual({ start: '2026-01-01', end: '2028-12-31' });
+    expect(getHolidayCoverage([2027, 2028])).toEqual({ start: '2027-01-01', end: '2028-12-31' });
   });
 
   it.each(HOLIDAY_YEARS)('derives the moveable German holidays of %i from Easter', (year) => {
@@ -91,10 +100,21 @@ describe('holiday datasets', () => {
   it('matches the published Easter dates and the Buß- und Bettag rule', () => {
     expect(easterSunday(2026)).toBe('2026-04-05');
     expect(easterSunday(2027)).toBe('2027-03-28');
+    expect(easterSunday(2028)).toBe('2028-04-16');
     // Buß- und Bettag: the Wednesday before 23 November (Sachsen only).
     expect(getGermanHolidays('SN', 2026).find((h) => h.name.startsWith('Günah'))?.date).toBe('2026-11-18');
     expect(getGermanHolidays('SN', 2027).find((h) => h.name.startsWith('Günah'))?.date).toBe('2027-11-17');
+    expect(getGermanHolidays('SN', 2028).find((h) => h.name.startsWith('Günah'))?.date).toBe('2028-11-22');
     expect(weekday('2027-11-17')).toBe(3);
+    expect(weekday('2028-11-22')).toBe(3);
+  });
+
+  it('has the one-off Berlin holiday on 17 June 2028 only in Berlin', () => {
+    const oneOff = getGermanHolidays('BE', 2028).find((h) => h.date === '2028-06-17');
+    expect(oneOff?.name).toBe('1953 Halk Ayaklanmasının 75. Yılı (bir defaya mahsus)');
+    expect(oneOff?.states).toEqual(['BE']);
+    expect(getGermanHolidays('BB', 2028).some((h) => h.date === '2028-06-17')).toBe(false);
+    expect(getGermanHolidays('BE', 2027).some((h) => h.date.endsWith('-06-17'))).toBe(false);
   });
 
   it('uses the Bayram dates published by Diyanet', () => {
@@ -129,6 +149,27 @@ describe('holiday datasets', () => {
     expect(weekday('2027-03-08')).toBe(1);
     expect(weekday('2027-05-15')).toBe(6);
     expect(weekday('2027-10-29')).toBe(5);
+
+    expect(tr(2028)).toEqual(
+      expect.arrayContaining([
+        '2028-02-25 Ramazan Bayramı Arefesi 0.5',
+        '2028-02-26 Ramazan Bayramı (1. Gün) 1',
+        '2028-02-27 Ramazan Bayramı (2. Gün) 1',
+        '2028-02-28 Ramazan Bayramı (3. Gün) 1',
+        '2028-05-04 Kurban Bayramı Arefesi 0.5',
+        '2028-05-05 Kurban Bayramı (1. Gün) 1',
+        '2028-05-06 Kurban Bayramı (2. Gün) 1',
+        '2028-05-07 Kurban Bayramı (3. Gün) 1',
+        '2028-05-08 Kurban Bayramı (4. Gün) 1',
+        '2028-05-19 Atatürk\'ü Anma, Gençlik ve Spor Bayramı 1',
+        '2028-10-28 Cumhuriyet Bayramı Arefesi 0.5',
+        '2028-10-29 Cumhuriyet Bayramı 1',
+      ]),
+    );
+    // Weekdays as printed in the Diyanet 2028 table.
+    expect(weekday('2028-02-25')).toBe(5);
+    expect(weekday('2028-05-04')).toBe(4);
+    expect(weekday('2028-10-29')).toBe(0);
   });
 
   it('merges two holidays on one date so the day counts once', () => {
@@ -153,19 +194,40 @@ describe('holiday year resolution', () => {
   const lateDec = new Date('2026-12-30T12:00:00Z');
   const newYear = new Date('2026-12-31T23:30:00Z'); // already 1 Jan 2027 in Berlin
 
+  const later = new Date('2030-06-01T00:00:00Z');
+
   it('defaults to the current Berlin year within the covered years', () => {
     expect(getDefaultHolidayYear(lateDec)).toBe(2026);
     expect(getDefaultHolidayYear(newYear)).toBe(2027);
-    expect(getDefaultHolidayYear(new Date('2030-06-01T00:00:00Z'))).toBe(2027);
+    expect(getDefaultHolidayYear(later)).toBe(2028);
   });
 
-  it('reads ?yil= and ignores unknown values', () => {
+  it('offers only the current Berlin year and later years', () => {
+    expect(getActiveHolidayYears(lateDec)).toEqual([2026, 2027, 2028]);
+    expect(getActiveHolidayYears(newYear)).toEqual([2027, 2028]);
+    // After the last data year the planner keeps that year instead of going empty.
+    expect(getActiveHolidayYears(later)).toEqual([2028]);
+    for (const now of [lateDec, newYear, later]) {
+      expect(getActiveHolidayYears(now)).toContain(getDefaultHolidayYear(now));
+    }
+  });
+
+  it('reads ?yil= and ignores unknown or past years', () => {
     expect(resolveHolidayYear('2027', lateDec)).toBe(2027);
-    expect(resolveHolidayYear('2026', newYear)).toBe(2026);
+    expect(resolveHolidayYear('2026', lateDec)).toBe(2026);
+    expect(resolveHolidayYear('2028', newYear)).toBe(2028);
+    // An old ?yil=2026 link opens the current year once 2026 is over.
+    expect(resolveHolidayYear('2026', newYear)).toBe(2027);
     expect(resolveHolidayYear(['2027', '2026'], lateDec)).toBe(2027);
     expect(resolveHolidayYear('2031', newYear)).toBe(2027);
     expect(resolveHolidayYear('2027abc', lateDec)).toBe(2026);
     expect(resolveHolidayYear(undefined, newYear)).toBe(2027);
+  });
+
+  it('writes the active years as Turkish copy', () => {
+    expect(formatHolidayYears([2028])).toBe('2028');
+    expect(formatHolidayYears([2027, 2028])).toBe('2027 ve 2028');
+    expect(formatHolidayYears([2026, 2027, 2028])).toBe('2026, 2027 ve 2028');
   });
 });
 
@@ -210,30 +272,109 @@ describe('holiday range calculation across years', () => {
   it('counts German holidays of both years in one range', () => {
     const result = calculateDERange(...range('2026-12-24', '2027-01-06'), 'BY');
     expect(result.holidayHits.map((h) => h.date)).toEqual(['2026-12-25', '2026-12-26', '2027-01-01', '2027-01-06']);
+
+    const next = calculateDERange(...range('2027-12-24', '2028-01-09'), 'BY');
+    expect(next.holidayHits.map((h) => h.date)).toEqual(['2027-12-25', '2027-12-26', '2028-01-01', '2028-01-06']);
+  });
+
+  it('counts a Turkish range from 2027 into 2028', () => {
+    const result = calculateTRRange(...range('2027-12-27', '2028-01-02'));
+    expect(result.totalDays).toBe(7);
+    expect(result.holidayHits.map((h) => h.date)).toEqual(['2028-01-01']);
+    // 1 Ocak 2028 is a Saturday, so Monday to Friday stay leave days.
+    expect(result.leaveDays).toBe(5);
+  });
+
+  it('matches the 2028 Turkish tips', () => {
+    const ramazan = calculateTRRange(...range('2028-02-25', '2028-03-05'));
+    expect(ramazan.totalDays).toBe(10);
+    expect(ramazan.leaveDays).toBe(4.5);
+
+    const mayis = calculateTRRange(...range('2028-04-29', '2028-05-08'));
+    expect(mayis.totalDays).toBe(10);
+    expect(mayis.leaveDays).toBe(2.5);
+
+    expect(calculateTRRange(...range('2028-05-04', '2028-05-08')).leaveDays).toBe(0.5);
+    expect(calculateTRRange(...range('2028-05-19', '2028-05-21')).leaveDays).toBe(0);
+
+    const zafer = calculateTRRange(...range('2028-08-30', '2028-09-03'));
+    expect(zafer.totalDays).toBe(5);
+    expect(zafer.leaveDays).toBe(2);
+  });
+
+  it('matches the 2028 German tips per Bundesland', () => {
+    const de = (from: string, to: string, state: 'BE' | 'BY' | 'NI') => calculateDERange(...range(from, to), state);
+    expect(de('2028-01-06', '2028-01-09', 'BY').leaveDays).toBe(1);
+    expect(de('2028-01-06', '2028-01-09', 'BE').leaveDays).toBe(2);
+    expect(de('2028-03-08', '2028-03-12', 'BE').leaveDays).toBe(2);
+
+    const ostern = de('2028-04-14', '2028-04-23', 'BE');
+    expect(ostern.totalDays).toBe(10);
+    expect(ostern.leaveDays).toBe(4);
+
+    expect(de('2028-04-29', '2028-05-01', 'BE').leaveDays).toBe(0);
+    expect(de('2028-05-25', '2028-05-28', 'BE').leaveDays).toBe(1);
+
+    const pfingsten = de('2028-06-03', '2028-06-11', 'BE');
+    expect(pfingsten.totalDays).toBe(9);
+    expect(pfingsten.leaveDays).toBe(4);
+
+    expect(de('2028-06-15', '2028-06-18', 'BY').leaveDays).toBe(1);
+    expect(de('2028-09-30', '2028-10-03', 'BE').leaveDays).toBe(1);
+    expect(de('2028-10-28', '2028-10-31', 'NI').leaveDays).toBe(1);
+
+    const weihnachten = de('2028-12-23', '2028-12-31', 'BE');
+    expect(weihnachten.totalDays).toBe(9);
+    expect(weihnachten.leaveDays).toBe(3);
   });
 });
 
 describe('holiday planner pages', () => {
   it('renders the selected year in the Turkey planner', () => {
-    const $ = load(renderToStaticMarkup(createElement(HolidayCalculator, { year: 2027 })));
+    const $ = load(renderToStaticMarkup(createElement(HolidayCalculator, { year: 2027, years: [2027, 2028] })));
     expect($('h1').text()).toBe('Türkiye 2027 Tatil Hesaplayıcı');
     expect($('h2').text()).toContain('2027 Resmî Tatiller');
     expect($('a[aria-current="page"]').attr('href')).toBe('/tatil/turkiye?yil=2027');
-    expect($('a[href="/tatil/turkiye?yil=2026"]').length).toBe(1);
+    expect($('a[href="/tatil/turkiye?yil=2028"]').length).toBe(1);
+    // The past year is no longer offered.
+    expect($('a[href="/tatil/turkiye?yil=2026"]').length).toBe(0);
+    expect($('body').text()).toContain('Takvimde 2027 ve 2028 resmî tatilleri bulunur');
     const review = $('[data-pw="tool-data-review"]').text();
     expect(review).toContain('2027 tatil verileri');
     expect(review).toContain('Son kontrol: Aralık 2026');
     expect($('a[href="https://vakithesaplama.diyanet.gov.tr/icerik.php?icerik=159"]').length).toBe(1);
-    expect($('#tatil-tr-baslangic').attr('min')).toBe('2026-01-01');
-    expect($('#tatil-tr-baslangic').attr('max')).toBe('2027-12-31');
+    expect($('#tatil-tr-baslangic').attr('min')).toBe('2027-01-01');
+    expect($('#tatil-tr-baslangic').attr('max')).toBe('2028-12-31');
+  });
+
+  it('renders 2028 in the Turkey planner with the Diyanet 2028 sources', () => {
+    const $ = load(renderToStaticMarkup(createElement(HolidayCalculator, { year: 2028, years: [2027, 2028] })));
+    expect($('h1').text()).toBe('Türkiye 2028 Tatil Hesaplayıcı');
+    expect($('a[aria-current="page"]').attr('href')).toBe('/tatil/turkiye?yil=2028');
+    const review = $('[data-pw="tool-data-review"]').text();
+    expect(review).toContain('2028 tatil verileri');
+    expect(review).toContain('Son kontrol: Ocak 2027');
+    expect($('a[href="https://vakithesaplama.diyanet.gov.tr/icerik.php?icerik=193"]').length).toBe(1);
+    expect($('a[href="https://vakithesaplama.diyanet.gov.tr/icerik.php?icerik=185"]').length).toBe(1);
   });
 
   it('renders the selected year in the Germany planner with the Bundesländer of regional days', () => {
-    const $ = load(renderToStaticMarkup(createElement(GermanHolidayCalculator, { year: 2026 })));
+    const $ = load(renderToStaticMarkup(createElement(GermanHolidayCalculator, { year: 2026, years: [2026, 2027, 2028] })));
     expect($('h1').text()).toBe('Almanya 2026 Tatil Planlayıcı');
     expect($('a[aria-current="page"]').attr('href')).toBe('/tatil/almanya?yil=2026');
     expect($('body').text()).toContain('Fronleichnam (Kutsal Beden Bayramı)');
     expect($('body').text()).toContain('BW, BY, HE, NW, RP, SL');
     expect($('a[href="https://www.adac.de/news/reise-feiertage-brueckentage-2026/"]').length).toBe(1);
+    expect($('#tatil-de-baslangic').attr('min')).toBe('2026-01-01');
+  });
+
+  it('renders 2028 in the Germany planner with the Berlin one-off holiday', () => {
+    const $ = load(renderToStaticMarkup(createElement(GermanHolidayCalculator, { year: 2028, years: [2027, 2028] })));
+    expect($('h1').text()).toBe('Almanya 2028 Tatil Planlayıcı');
+    expect($('a[aria-current="page"]').attr('href')).toBe('/tatil/almanya?yil=2028');
+    expect($('a[href="/tatil/almanya?yil=2026"]').length).toBe(0);
+    expect($('body').text()).toContain('1953 Halk Ayaklanmasının 75. Yılı (bir defaya mahsus)');
+    expect($('a[href="https://www.feiertage-deutschland.de/2028/"]').length).toBe(1);
+    expect($('#tatil-de-baslangic').attr('max')).toBe('2028-12-31');
   });
 });

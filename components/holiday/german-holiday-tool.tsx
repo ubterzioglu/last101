@@ -1,12 +1,12 @@
 'use client';
 
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Field } from '@/components/calc/Field';
 import { FIELD_CONTROL_CLASS } from '@/components/calc/field-styles';
 import { ToolPanel } from '@/components/tools/ToolPanel';
 import { Button } from '@/components/ui/Button';
 import { Container } from '@/components/ui/Container';
-import { HOLIDAY_COVERAGE, type HolidayYear } from '@/constants/holidays';
+import { getHolidayCoverage, type HolidayYear } from '@/constants/holidays';
 import { GERMAN_STATES, type GermanStateCode } from '@/constants/holidays/de-2026';
 import { calculateDERange, type HolidayHit } from '@/lib/utils/holiday-calculator';
 import { formatDateLabel } from './holiday-format';
@@ -41,13 +41,16 @@ function renderGermanHoliday(hit: HolidayHit) {
 interface GermanHolidayToolProps {
   /** Year shown in the year switch (list and tips follow it; the calculation covers every year). */
   year: HolidayYear;
+  /** Active years from the server page; they set the year switch and the date limits. */
+  years: readonly HolidayYear[];
 }
 
 /** Interactive part of /tatil/almanya: Bundesland + range form and results. */
-export function GermanHolidayTool({ year }: GermanHolidayToolProps) {
+export function GermanHolidayTool({ year, years }: GermanHolidayToolProps) {
   const [state, setState] = useState<GermanStateCode>('BE');
   const calculate = useCallback((start: Date, end: Date) => calculateDERange(start, end, state), [state]);
-  const range = useHolidayRange(calculate, HOLIDAY_COVERAGE);
+  const coverage = useMemo(() => getHolidayCoverage(years), [years]);
+  const range = useHolidayRange(calculate, coverage);
 
   return (
     <>
@@ -60,9 +63,9 @@ export function GermanHolidayTool({ year }: GermanHolidayToolProps) {
           onEndChange={range.handleEndChange}
           onCalculate={range.handleCalculate}
           onReset={range.handleReset}
-          minDate={HOLIDAY_COVERAGE.start}
-          maxDate={HOLIDAY_COVERAGE.end}
-          aside={<HolidayYearNav basePath="/tatil/almanya" year={year} />}
+          minDate={coverage.start}
+          maxDate={coverage.end}
+          aside={<HolidayYearNav basePath="/tatil/almanya" year={year} years={years} />}
         >
           <Field label="Eyalet (Bundesland)" htmlFor="tatil-de-eyalet">
             <select

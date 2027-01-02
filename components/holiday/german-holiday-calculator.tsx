@@ -4,18 +4,22 @@ import {
   DE_HOLIDAYS_BY_YEAR,
   DE_HOLIDAY_REVIEW,
   DE_TIPS_BY_YEAR,
-  HOLIDAY_YEARS,
+  formatHolidayYears,
+  getActiveHolidayYears,
   type HolidayYear,
 } from '@/constants/holidays';
 import { GERMAN_STATES } from '@/constants/holidays/de-2026';
 import { GermanHolidayTool } from './german-holiday-tool';
 import { HolidayReference, type HolidayReferenceItem } from './holiday-reference';
 
-const HOW_IT_WORKS = [
-  'Eyalete göre farklı tatil günleri otomatik hesaplanır.',
-  'Hafta sonları (Cumartesi, Pazar) otomatik düşülür.',
-  `Takvimde ${HOLIDAY_YEARS.join(' ve ')} resmî tatilleri bulunur; aralık yılbaşını aşabilir.`,
-];
+/** "Nasıl çalışır?" steps; the last one names the years the calculator accepts. */
+function howItWorks(years: readonly HolidayYear[]): string[] {
+  return [
+    'Eyalete göre farklı tatil günleri otomatik hesaplanır.',
+    'Hafta sonları (Cumartesi, Pazar) otomatik düşülür.',
+    `Takvimde ${formatHolidayYears(years)} resmî tatilleri bulunur; aralık yılbaşını aşabilir.`,
+  ];
+}
 
 const WHY_TEXT =
   "Almanya'da çalışıyorsan izin planlamak biraz hesap işi gerektirir; üstelik her eyaletin kendine özgü resmi tatil listesi var. Bavyera'da tatil olan bir günün Berlin'de iş günü sayılması gibi durumlar sürpriz yaratabilir. Bu araç, seçtiğin eyaleti ve tarih aralığını baz alarak kaç resmi tatilin haftaiçine denk geldiğini, gerçekte kaç günlük izin harcaman gerektiğini ve hafta sonu/iş günü dağılımını otomatik hesaplar. Yıllık izni optimize etmek ve uzun tatil köprüleri bulmak için pratik bir yardımcı.";
@@ -44,10 +48,12 @@ function referenceItems(year: HolidayYear): HolidayReferenceItem[] {
 
 interface GermanHolidayCalculatorProps {
   year: HolidayYear;
+  /** Active years (current Berlin year onward); the page passes them so server and client agree. */
+  years?: readonly HolidayYear[];
 }
 
 /** Germany holiday planner page body: hero, calculator, holiday list, tips, info band. */
-export function GermanHolidayCalculator({ year }: GermanHolidayCalculatorProps) {
+export function GermanHolidayCalculator({ year, years = getActiveHolidayYears() }: GermanHolidayCalculatorProps) {
   const tips = DE_TIPS_BY_YEAR[year];
 
   return (
@@ -61,9 +67,9 @@ export function GermanHolidayCalculator({ year }: GermanHolidayCalculatorProps) 
           { value: 'Ücretsiz', label: 'kayıt gerekmez' },
         ]}
         howItWorksTitle="Nasıl Çalışır?"
-        howItWorks={HOW_IT_WORKS}
+        howItWorks={howItWorks(years)}
       />
-      <GermanHolidayTool year={year} />
+      <GermanHolidayTool year={year} years={years} />
       <HolidayReference
         year={year}
         holidays={referenceItems(year)}
