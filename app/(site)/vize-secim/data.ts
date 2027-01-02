@@ -1,8 +1,8 @@
 // Vize seçim aracı: karar ağacı soruları ve vize sonuçları.
 //
 // Yıla bağlı eşikler aşağıda tek yerde tutulur; her değerin kaynağı ve kontrol tarihi yanında.
-// Bir 2027 değeri resmî olarak yayımlanmadıysa tahmin edilmez: sorular 2026 değerleriyle
-// sorulur ve metinde görünür bir not bulunur.
+// Bir yeni yıl değeri resmî olarak yayımlanmadıysa tahmin edilmez: o değer eski yılın tutarıyla
+// gösterilir ve metinde görünür bir not bulunur.
 
 import type { DataReview } from '@/lib/data-review';
 
@@ -18,36 +18,36 @@ export interface VisaResult {
 
 // EU Mavi Kart (§18g AufenthG): genel eşik emeklilik sigortası tavanının (BBG RV) %50'si; kıtlık
 // meslekleri, son 3 yılda mezun olanlar ve diplomasız BT uzmanları (§18g Abs. 2) için %45,3'ü.
-// 2026: BMI Bekanntmachung vom 2.12.2025, BAnz AT 18.12.2025 B3 (kontrol: 2026-12-30)
-//   https://www.bundesanzeiger.de/pub/publication/REViP4bN6jVdpGxPaiQ/content/REViP4bN6jVdpGxPaiQ/BAnz%20AT%2018.12.2025%20B3.pdf
-// 2027: BBG RV 2027 = 106.200 € (SV-Rechengrößenverordnung 2027) -> formüle göre 53.100 € / 48.108,60 €.
-//   BMI'nin 2027 duyurusu (§18g Abs. 7) 2026-12-30 itibarıyla Bundesanzeiger'de bulunamadı -> provisional.
+// 2027: BMI Bekanntmachung vom 25.11.2026, BAnz AT 22.12.2026 B2: 53.100 € / 48.108,60 €
+//   (BBG RV 2027 = 106.200 €; kontrol: 2027-01-02)
+//   https://www.bundesanzeiger.de/pub/publication/A27XnceQ8Ml0GZYYyQ9/content/A27XnceQ8Ml0GZYYyQ9/BAnz%20AT%2022.12.2026%20B2.pdf
 //   https://www.gesetze-im-internet.de/aufenthg_2004/__18g.html
-const BLUE_CARD_2026 = '50.700 €';
-const BLUE_CARD_REDUCED_2026 = '45.934,20 €';
-const BLUE_CARD_2027_EXPECTED = '53.100 €';
-const BLUE_CARD_REDUCED_2027_EXPECTED = '48.108,60 €';
+// 2026 (geçmiş yıl): 50.700 € / 45.934,20 €, BAnz AT 18.12.2025 B3.
+const BLUE_CARD_2027 = '53.100 €';
+const BLUE_CARD_REDUCED_2027 = '48.108,60 €';
 
 // Diplomasız BT uzmanı (§19c Abs. 2 AufenthG + §6 BeschV): son 5 yılda en az 2 yıl deneyim,
 // maaş BBG RV'nin en az %45'i (toplu sözleşmeye bağlı işverende eşik aranmaz), BT'de
-// yeterlilik belgesi şartı yok. 2026: 45 % x 101.400 € = 45.630 € (make-it-in-germany.com
-// "Lebensunterhaltssicherung" tablosu ile aynı; kontrol: 2026-12-30).
+// yeterlilik belgesi şartı yok. 2027: 45 % x 106.200 € (BBG RV 2027, yukarıdaki BMI duyurusuyla
+// aynı tavan) = 47.790 €. 2026'da 45.630 € idi. Kontrol: 2027-01-02.
 //   https://www.gesetze-im-internet.de/beschv_2013/__6.html
-const IT_SALARY_2026 = '45.630 €';
+const IT_SALARY_2027 = '47.790 €';
 
 // 45 yaş ve üzeri ilk §18a/§18b izni: maaş BBG RV'nin en az %55'i veya yeterli emeklilik güvencesi
-// (§18 Abs. 2 Nr. 5 AufenthG). 2026: 55 % x 101.400 € = 55.770 €. Kontrol: 2026-12-30.
+// (§18 Abs. 2 Nr. 5 AufenthG). 2027: 55 % x 106.200 € = 58.410 € (2026'da 55.770 €). Kontrol: 2027-01-02.
 //   https://www.gesetze-im-internet.de/aufenthg_2004/__18.html
-const AGE45_SALARY_2026 = '55.770 €';
+const AGE45_SALARY_2027 = '58.410 €';
 
-// Chancenkarte (§20a AufenthG) geçim güvencesi 2026: aylık 1.091 € (Handbook Germany,
-// make-it-in-germany.com; 2027 tutarı henüz yayımlanmadı). Kontrol: 2026-12-30.
+// Chancenkarte (§20a AufenthG) geçim güvencesi: aylık 1.091 € (Handbook Germany,
+// make-it-in-germany.com). Takvim yılına değil BAföG ihtiyaç tutarına bağlı; Ocak 2027 itibarıyla
+// değişiklik duyurulmadı. Kontrol: 2027-01-02.
 //   https://handbookgermany.de/de/opportunity-card
 //   https://www.gesetze-im-internet.de/aufenthg_2004/__20a.html
-const CHANCENKARTE_FUNDS_2026 = '1.091 €';
+const CHANCENKARTE_FUNDS = '1.091 €';
 
-// Öğrenci bloke hesabı (§16b): 2026 aylık 992 €, yıllık 11.904 € (make-it-in-germany.com). Kontrol: 2026-12-30.
-const BLOCKED_ACCOUNT_2026 = 'aylık 992 € (yıllık 11.904 €)';
+// Öğrenci bloke hesabı (§16b): aylık 992 €, yıllık 11.904 € (make-it-in-germany.com; BAföG ihtiyaç
+// tutarına bağlı, Ocak 2027 itibarıyla değişiklik duyurulmadı). Kontrol: 2027-01-02.
+const BLOCKED_ACCOUNT = 'aylık 992 € (yıllık 11.904 €)';
 
 // Vize ücretleri: Schengen (C) 90 € (11.06.2024'ten beri), ulusal vize (D) 75 €.
 //   https://www.auswaertiges-amt.de/en/-/2658682 (kontrol: 2026-12-30)
@@ -59,15 +59,11 @@ const NATIONAL_VISA_FEE = '75 €';
 //   https://www.bibb.de/de/pressemitteilung_229684.php
 const AUSBILDUNG_MIN_PAY_2027 = '1. yıl 764 €, 2. yıl 902 €, 3. yıl 1.031 €, 4. yıl 1.070 €';
 
-const PROVISIONAL_2027 = '2027 değerleri resmî olarak yayımlandığında güncellenecek; sorular 2026 değerleriyle soruluyor.';
-
-/** Last check, sources and the visible provisional note for the wizard's yearly figures. */
+/** Last check and sources for the wizard's yearly figures (all 2027 values are published). */
 export const VISA_DATA_REVIEW: DataReview = {
-  reviewedAt: '2026-12-30',
-  provisional: true,
-  provisionalNote: `${PROVISIONAL_2027} 2027 Mavi Kart eşiklerinin yasal formüle göre ${BLUE_CARD_2027_EXPECTED} / ${BLUE_CARD_REDUCED_2027_EXPECTED} olması bekleniyor.`,
+  reviewedAt: '2027-01-02',
   sources: [
-    { label: 'BAnz AT 18.12.2025 B3 (Mavi Kart 2026)', url: 'https://www.bundesanzeiger.de/pub/publication/REViP4bN6jVdpGxPaiQ/content/REViP4bN6jVdpGxPaiQ/BAnz%20AT%2018.12.2025%20B3.pdf' },
+    { label: 'BAnz AT 22.12.2026 B2 (Mavi Kart 2027)', url: 'https://www.bundesanzeiger.de/pub/publication/A27XnceQ8Ml0GZYYyQ9/content/A27XnceQ8Ml0GZYYyQ9/BAnz%20AT%2022.12.2026%20B2.pdf' },
     { label: '§18g AufenthG', url: 'https://www.gesetze-im-internet.de/aufenthg_2004/__18g.html' },
     { label: '§20a AufenthG (Chancenkarte)', url: 'https://www.gesetze-im-internet.de/aufenthg_2004/__20a.html' },
     { label: '§6 BeschV', url: 'https://www.gesetze-im-internet.de/beschv_2013/__6.html' },
@@ -114,11 +110,11 @@ export const QUESTIONS: Question[] = [
   {
     id: 'Q05',
     text: 'İş teklifindeki yıllık brüt maaş ne kadar?',
-    hint: `EU Mavi Kart eşiği 2026'da ${BLUE_CARD_2026}; kıtlık meslekleri ve son 3 yılda mezun olanlar için ${BLUE_CARD_REDUCED_2026}. ${PROVISIONAL_2027} Yasal formüle göre 2027 eşikleri ${BLUE_CARD_2027_EXPECTED} / ${BLUE_CARD_REDUCED_2027_EXPECTED} olacak.`,
+    hint: `EU Mavi Kart eşiği 2027'de ${BLUE_CARD_2027}; kıtlık meslekleri ve son 3 yılda mezun olanlar için ${BLUE_CARD_REDUCED_2027}.`,
     options: [
-      { key: 'high', label: `${BLUE_CARD_2026} ve üzeri`,                               next: 'RESULT:BLUE_CARD' },
-      { key: 'mid',  label: `${BLUE_CARD_REDUCED_2026} – ${BLUE_CARD_2026} arası`,      next: 'Q06' },
-      { key: 'low',  label: `${BLUE_CARD_REDUCED_2026} altında`,                        next: 'Q05B' },
+      { key: 'high', label: `${BLUE_CARD_2027} ve üzeri`,                               next: 'RESULT:BLUE_CARD' },
+      { key: 'mid',  label: `${BLUE_CARD_REDUCED_2027} – ${BLUE_CARD_2027} arası`,      next: 'Q06' },
+      { key: 'low',  label: `${BLUE_CARD_REDUCED_2027} altında`,                        next: 'Q05B' },
     ],
   },
   {
@@ -133,7 +129,7 @@ export const QUESTIONS: Question[] = [
   },
   {
     id: 'Q06',
-    text: `Aşağıdakilerden biri sizin için geçerli mi? (${BLUE_CARD_REDUCED_2026} – ${BLUE_CARD_2026} maaş aralığı için)`,
+    text: `Aşağıdakilerden biri sizin için geçerli mi? (${BLUE_CARD_REDUCED_2027} – ${BLUE_CARD_2027} maaş aralığı için)`,
     hint: 'Kıtlık meslekleri ve yeni mezunlar EU Mavi Kart\'ı daha düşük maaş eşiğiyle alabilir (§18g Abs. 1 AufenthG).',
     options: [
       { key: 'stem',     label: 'Mühendislik, BT, matematik veya doğa bilimleri',                        next: 'RESULT:BLUE_CARD' },
@@ -145,7 +141,7 @@ export const QUESTIONS: Question[] = [
   {
     id: 'Q07',
     text: 'BT / Yazılım alanında mı çalışacaksınız?',
-    hint: `Diploma olmadan BT uzmanı olarak çalışmak mümkündür: son 5 yılda en az 2 yıl deneyim ve 2026'da en az ${IT_SALARY_2026} yıllık brüt maaş (§19c AufenthG, §6 BeschV).`,
+    hint: `Diploma olmadan BT uzmanı olarak çalışmak mümkündür: son 5 yılda en az 2 yıl deneyim ve 2027'de en az ${IT_SALARY_2027} yıllık brüt maaş (§19c AufenthG, §6 BeschV).`,
     options: [
       { key: 'yes', label: 'Evet, son 5 yılda en az 2 yıl BT / yazılım deneyimim var',  next: 'RESULT:IT_SPECIALIST' },
       { key: 'no',  label: 'Hayır / daha az deneyimim var',                             next: 'Q08' },
@@ -331,7 +327,7 @@ export const RESULTS: VisaResult[] = [
     requirements: [
       'Almanya\'daki dil okulundan kayıt / kabul belgesi (yoğun kurs)',
       '3 aydan uzun kurs için ulusal vize (D vizesi) gerekir',
-      `Finansal yeterlilik (öğrenci tutarı kadar, 2026: ${BLOCKED_ACCOUNT_2026})`,
+      `Finansal yeterlilik (öğrenci tutarı kadar: ${BLOCKED_ACCOUNT})`,
       'Sağlık sigortası',
       'Konaklama adresi veya yurt rezervasyonu',
     ],
@@ -397,7 +393,7 @@ export const RESULTS: VisaResult[] = [
       'Üniversiteden kabul mektubu (Zulassungsbescheid)',
       'Almanca veya İngilizce dil yeterliliği (programa göre)',
       'Lise diploması veya Studienkolleg denklik belgesi',
-      `Bloke hesap: 2026'da ${BLOCKED_ACCOUNT_2026}`,
+      `Bloke hesap: ${BLOCKED_ACCOUNT}`,
       'Sağlık sigortası',
     ],
     steps: [
@@ -418,7 +414,7 @@ export const RESULTS: VisaResult[] = [
       'Studienkolleg\'den kabul mektubu',
       'Türk lise diploması (Almanya\'da doğrudan kabul görmeyen durumlarda gerekli)',
       'Almanca dil seviyesi B1–B2 (programa göre)',
-      `Bloke hesap: 2026'da ${BLOCKED_ACCOUNT_2026}`,
+      `Bloke hesap: ${BLOCKED_ACCOUNT}`,
       'Sağlık sigortası',
     ],
     steps: [
@@ -533,7 +529,7 @@ export const RESULTS: VisaResult[] = [
     requirements: [
       'Almanya\'dan imzalı iş sözleşmesi (şu an eksik)',
       'Son 5 yılda en az 2 yıl BT deneyimi (mevcut)',
-      `Yıllık brüt maaş en az ${IT_SALARY_2026} (2026) ya da toplu sözleşmeye bağlı işveren`,
+      `Yıllık brüt maaş en az ${IT_SALARY_2027} (2027) ya da toplu sözleşmeye bağlı işveren`,
       'Deneyim belgeleri (referans mektubu, eski sözleşmeler, LinkedIn)',
       'Diploma ve Almanca zorunlu değil',
     ],
@@ -543,7 +539,7 @@ export const RESULTS: VisaResult[] = [
       'İngilizce güçlüyse Almanca şartı olmayan pozisyonları hedefleyin',
       'İş teklifi alındığında §19c AufenthG kapsamında vize başvurusu yapın',
     ],
-    note: `BT uzmanı vizesinde diploma şartı yoktur. Son 7 yılda en az 3 yıl deneyim ve en az ${BLUE_CARD_REDUCED_2026} maaşla diplomasız EU Mavi Kart da mümkündür (§18g Abs. 2 AufenthG). ${PROVISIONAL_2027}`,
+    note: `BT uzmanı vizesinde diploma şartı yoktur. Son 7 yılda en az 3 yıl deneyim ve en az ${BLUE_CARD_REDUCED_2027} maaşla diplomasız EU Mavi Kart da mümkündür (§18g Abs. 2 AufenthG).`,
   },
 
   // ── MEVCUT SONUÇLAR ───────────────────────────────────────────────────────
@@ -554,7 +550,7 @@ export const RESULTS: VisaResult[] = [
     color: 'blue',
     requirements: [
       'Almanya\'da tanınan veya Alman diplomasına denk üniversite diploması',
-      `Yıllık brüt maaş 2026'da en az ${BLUE_CARD_2026} (kıtlık meslekleri ve son 3 yılda mezun olanlar için ${BLUE_CARD_REDUCED_2026})`,
+      `Yıllık brüt maaş 2027'de en az ${BLUE_CARD_2027} (kıtlık meslekleri ve son 3 yılda mezun olanlar için ${BLUE_CARD_REDUCED_2027})`,
       'En az 6 ay süreli iş sözleşmesi veya bağlayıcı iş teklifi',
       'Türkiye mezunları için diplomanın anabin.kmk.org üzerinden teyidi',
       'Sağlık sigortası kanıtı',
@@ -565,7 +561,7 @@ export const RESULTS: VisaResult[] = [
       `Almanya Büyükelçiliği'ne ulusal vize başvurusu yapın (vize ücreti ${NATIONAL_VISA_FEE})`,
       'Almanya\'ya geldikten sonra Ausländerbehörde\'den Mavi Kart alın',
     ],
-    note: `Kalıcı oturma izni: A1 Almancayla 27 ay, B1 ile 21 ay sonra (§18c Abs. 2 AufenthG). Eşiniz A1 şartı olmadan gelebilir ve çalışabilir. ${PROVISIONAL_2027} Yasal formüle göre 2027 eşikleri ${BLUE_CARD_2027_EXPECTED} / ${BLUE_CARD_REDUCED_2027_EXPECTED} olacak.`,
+    note: `Kalıcı oturma izni: A1 Almancayla 27 ay, B1 ile 21 ay sonra (§18c Abs. 2 AufenthG). Eşiniz A1 şartı olmadan gelebilir ve çalışabilir.`,
   },
   {
     id: 'FACHKRAFT_UNI',
@@ -576,7 +572,7 @@ export const RESULTS: VisaResult[] = [
       'Almanya\'da tanınan üniversite diploması',
       'Almanya\'dan nitelikli bir iş için iş sözleşmesi (genel maaş alt sınırı yoktur)',
       'Diplomanın tanınması veya denklik belgesi (anabin / ZAB)',
-      `45 yaş ve üzeri ilk başvuruda yıllık brüt en az ${AGE45_SALARY_2026} (2026) veya yeterli emeklilik güvencesi`,
+      `45 yaş ve üzeri ilk başvuruda yıllık brüt en az ${AGE45_SALARY_2027} (2027) veya yeterli emeklilik güvencesi`,
     ],
     steps: [
       'Diplomanızı anabin.kmk.org üzerinden kontrol edin',
@@ -595,7 +591,7 @@ export const RESULTS: VisaResult[] = [
       'Almanya\'da tanınan mesleki eğitim sertifikası (IHK, HWK vb.)',
       'Almanya\'dan nitelikli bir iş için iş sözleşmesi',
       'Sertifikanın tanınması için ilgili kurum onayı',
-      `45 yaş ve üzeri ilk başvuruda yıllık brüt en az ${AGE45_SALARY_2026} (2026) veya yeterli emeklilik güvencesi`,
+      `45 yaş ve üzeri ilk başvuruda yıllık brüt en az ${AGE45_SALARY_2027} (2027) veya yeterli emeklilik güvencesi`,
     ],
     steps: [
       'Mesleki sertifikanızın tanınırlığını anerkennung-in-deutschland.de\'den kontrol edin',
@@ -612,7 +608,7 @@ export const RESULTS: VisaResult[] = [
     requirements: [
       'BT alanında Almanya\'dan iş sözleşmesi',
       'Son 5 yılda en az 2 yıl BT deneyimi (yazılım, siber güvenlik, veri vb.)',
-      `Yıllık brüt maaş en az ${IT_SALARY_2026} (2026) ya da toplu sözleşmeye bağlı işveren`,
+      `Yıllık brüt maaş en az ${IT_SALARY_2027} (2027) ya da toplu sözleşmeye bağlı işveren`,
       'Diploma ve Almanca zorunlu değil; deneyim belgesi yeterlidir',
     ],
     steps: [
@@ -620,7 +616,7 @@ export const RESULTS: VisaResult[] = [
       'Deneyim belgelerini hazırlayın (referans mektupları, eski sözleşmeler)',
       `Almanya Büyükelçiliği'ne §19c AufenthG kapsamında başvurun (vize ücreti ${NATIONAL_VISA_FEE})`,
     ],
-    note: `Son 7 yılda en az 3 yıl BT deneyimi ve en az ${BLUE_CARD_REDUCED_2026} maaşla diplomasız EU Mavi Kart da alınabilir (§18g Abs. 2 AufenthG). ${PROVISIONAL_2027}`,
+    note: `Son 7 yılda en az 3 yıl BT deneyimi ve en az ${BLUE_CARD_REDUCED_2027} maaşla diplomasız EU Mavi Kart da alınabilir (§18g Abs. 2 AufenthG).`,
   },
   {
     id: 'CHANCENKARTE',
@@ -631,7 +627,7 @@ export const RESULTS: VisaResult[] = [
       'Kendi ülkenizde devletçe tanınan üniversite diploması veya en az 2 yıllık meslek eğitimi',
       'Asgari dil şartı: Almanca A1 veya İngilizce B2',
       'En az 6 puan (kısmi tanınma, deneyim, Almanca, yaş, İngilizce C1, Almanya\'da önceki kalış, kıtlık mesleği, partner)',
-      `Geçim güvencesi: aylık en az ${CHANCENKARTE_FUNDS_2026} (2026; ör. bloke hesap)`,
+      `Geçim güvencesi: aylık en az ${CHANCENKARTE_FUNDS} (ör. bloke hesap)`,
       'Sağlık sigortası',
     ],
     steps: [
@@ -651,7 +647,7 @@ export const RESULTS: VisaResult[] = [
     requirements: [
       'Almanya\'da tam tanınan üniversite diploması (anabin H+ ve eşdeğer bölüm ya da ZAB belgesi)',
       'Puan ve dil şartı yoktur',
-      `Geçim güvencesi: aylık en az ${CHANCENKARTE_FUNDS_2026} (2026; ör. bloke hesap)`,
+      `Geçim güvencesi: aylık en az ${CHANCENKARTE_FUNDS} (ör. bloke hesap)`,
       'Sağlık sigortası',
     ],
     steps: [
@@ -670,7 +666,7 @@ export const RESULTS: VisaResult[] = [
     requirements: [
       'Almanya\'da tam tanınan mesleki eğitim sertifikası',
       'Puan ve dil şartı yoktur',
-      `Geçim güvencesi: aylık en az ${CHANCENKARTE_FUNDS_2026} (2026; ör. bloke hesap)`,
+      `Geçim güvencesi: aylık en az ${CHANCENKARTE_FUNDS} (ör. bloke hesap)`,
       'Sağlık sigortası',
     ],
     steps: [
@@ -687,7 +683,7 @@ export const RESULTS: VisaResult[] = [
     color: 'green',
     requirements: [
       'Almanya\'daki üniversiteden kabul mektubu',
-      `Bloke hesap: 2026'da ${BLOCKED_ACCOUNT_2026}`,
+      `Bloke hesap: ${BLOCKED_ACCOUNT}`,
       'Sağlık sigortası',
       'Almanca veya İngilizce dil yeterliliği (programa göre)',
     ],
